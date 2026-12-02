@@ -230,7 +230,7 @@ const QR=(()=>{
 </script>
 <script>
 "use strict";
-const VERSION = "0.0.2 · M0";
+const VERSION = "0.0.3 · M0";
 const PERS = {
   B: { name: "Ben", farbe: "#3d7ea6", fl: "#d6e9f6", tinte: "#235d82", d: "M15.5 13V27M15.5 13H21a3.3 3.3 0 0 1 0 6.6H15.5M15.5 19.6H21.8a3.7 3.7 0 0 1 0 7.4H15.5" },
   F: { name: "Felix", farbe: "#4f9466", fl: "#dcf0df", tinte: "#2f6b41", d: "M16 13V27M16 13H24.5M16 19.6H23" },
@@ -329,7 +329,7 @@ async function holen() {
   setSync("laeuft");
   try {
     const t0 = performance.now();
-    const r = await api("holen", { revs: A.paket.revs }, 60000);
+    const r = await api("holen", { revs: A.paket.revs }, 90000);
     if (!r.ok) throw new Error(r.fehler || "Fehler");
     const P = A.paket;
     for (const [teil, d] of Object.entries(r.teile || {})) {
@@ -544,7 +544,7 @@ function seiteAdmin() {
   const K = A.kopplung;
   return `<button class="btn leise klein" data-zurueck>← zurück</button><h1 style="margin:10px 0">Admin</h1>
   <div class="karte stapel"><h2>Gerät koppeln</h2><p class="klein muted">Person wählen. Der Code gilt 15 Minuten und nur einmal. Das andere Handy scannt ihn mit der Kamera.</p>
-  <label class="feld"><span>Gerätename (optional)</span><input id="kName" placeholder="z. B. Galaxy S21" maxlength="40"></label>
+  <label class="feld"><span>Gerätename (erscheint in der Geräteliste)</span><input id="kName" placeholder="z. B. Galaxy S21" maxlength="40"></label>
   <div class="wahl">${["M", "F", "B"].map(p => `<button class="btn" data-koppeln="${p}">${plakette(p, 26)}<span>${PERS[p].name}</span></button>`).join("")}</div>
   ${K ? `<div class="trenn"></div><p class="zeile">${plakette(K.person, 26)}<b>Für ${PERS[K.person].name}</b> · gültig bis ${new Date(K.bis).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}</p><div class="qr" id="qrBox"></div><p class="klein">Code: <code>${esc(K.code)}</code></p><button class="btn voll" id="linkKopieren">Link kopieren (z. B. per Messenger schicken)</button>` : ""}</div>
   <div class="karte"><h2>Geräte</h2><div id="geraeteListe"><p class="klein muted">Wird geladen …</p></div></div>
@@ -580,8 +580,11 @@ function bindeStart() {
 async function koppelnAusLink() {
   const k = A.kopplungsDaten, st = () => $("#kopplungStatus");
   try {
-    const name = /SM-G99/.test(navigator.userAgent) ? "Galaxy S21" : /Pixel 5/.test(navigator.userAgent) ? "Pixel 5" : /Pixel 7/.test(navigator.userAgent) ? "Pixel 7 Pro" : (/Android/.test(navigator.userAgent) ? "Handy" : "PC");
-    const r = await apiRoh(k.u, { op: "koppeln", code: k.c, name, version: VERSION });
+    // Chrome kürzt die Gerätekennung („Android 10; K“) – den Namen gibt Ben beim Erzeugen des Codes vor.
+    let modell = "";
+    try { if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) modell = (await navigator.userAgentData.getHighEntropyValues(["model"])).model || ""; } catch (e) { }
+    const name = "";
+    const r = await apiRoh(k.u, { op: "koppeln", code: k.c, name, modell, version: VERSION });
     if (!r.ok) { st().innerHTML = `<span class="chip rot">${esc(r.fehler || "Fehler")}</span><br><span class="klein muted">Ben soll einen neuen Code erzeugen.</span>`; return; }
     await gekoppelt(k.u, r, name);
     toast(`Hallo ${PERS[r.geraet.person].name}! Jetzt im Chrome-Menü ⋮ „App installieren“ wählen.`, 7000);
