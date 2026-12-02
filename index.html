@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#eaf2f7">
+<meta name="color-scheme" content="light">
+<title>Scrambled Veggs</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{
+  --bg:#f4f7f8; --side:#eaf2f7; --panel:#ffffff; --panel2:#f5f9fa; --line:#dde7eb; --line-strong:#c7d5db;
+  --ink:#1f2a30; --muted:#5d6e76; --faint:#93a3aa; --hover:#e1edf3;
+  --akzent:#3d7ea6; --akzent-ink:#2a6286; --akzent-soft:#dcecf6;
+  --gruen:#4f9466; --gruen-soft:#e0f1e4; --gelb:#c4921a; --gelb-soft:#fbf1cf;
+  --orange:#e08c34; --orange-ink:#a35b14; --orange-soft:#fde7cc; --rot:#b9473f; --rot-soft:#f8e3e0;
+  --s1:#d6e9f6; --s1i:#235d82; --s2:#d3eeeb; --s2i:#1f6a62; --s3:#dcf0df; --s3i:#2f6b41;
+  --s4:#eaf2cf; --s4i:#5b6a17; --s5:#fbefc4; --s5i:#7a5a06; --s6:#fde3c4; --s6i:#8f4f10;
+  --sans:system-ui,"Segoe UI",Roboto,sans-serif;
+  --leiste:64px; --unten:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;overflow-x:hidden;background:var(--bg);color:var(--ink);font:16px/1.45 var(--sans);font-variant-numeric:tabular-nums}
+button,input,textarea,select{font:inherit;color:inherit}
+[hidden]{display:none!important}
+h1,h2,h3{margin:0;line-height:1.2;text-wrap:balance}
+h1{font-size:1.3rem}h2{font-size:1.1rem}h3{font-size:1rem}
+.muted{color:var(--muted)}.klein{font-size:.85rem}.faint{color:var(--faint)}
+a{color:var(--akzent-ink)}
+:focus-visible{outline:2px solid var(--akzent);outline-offset:2px}
+
+/* Kopf */
+.kopf{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;background:var(--side);border-bottom:1px solid var(--line);padding:calc(8px + env(safe-area-inset-top,0px)) 14px 8px;min-height:56px}
+.logo{width:34px;height:34px;flex:none;border-radius:10px;background:linear-gradient(135deg,#6fa8cf 0%,#6dbf8b 55%,#f0c25a 100%);display:grid;place-items:center;color:#fff}
+.kopf .titel{flex:1;min-width:0}
+.kopf .titel b{display:block;font-size:1.02rem}
+.kopf .titel span{display:block;font-size:.78rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wolke{font-size:.75rem;border-radius:999px;padding:3px 9px;background:var(--panel);border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.wolke.ok{color:var(--s3i);border-color:#b9dcc2;background:var(--gruen-soft)}
+.wolke.warn{color:var(--s6i);border-color:#f2c79c;background:var(--orange-soft)}
+.wolke.fehler{color:var(--rot);border-color:#ebbab4;background:var(--rot-soft)}
+
+main{overflow-wrap:anywhere;padding:14px 14px calc(var(--leiste) + var(--unten) + 24px);max-width:720px;margin:0 auto}
+
+/* Leiste unten */
+.leiste{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(5,1fr);background:var(--panel);border-top:1px solid var(--line);padding-bottom:var(--unten)}
+.leiste button{border:0;background:none;min-height:var(--leiste);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:.72rem;color:var(--muted);position:relative}
+.leiste button svg{width:24px;height:24px}
+.leiste button[aria-current="page"]{color:var(--akzent-ink);font-weight:600}
+.leiste button[aria-current="page"]::before{content:"";position:absolute;top:0;left:22%;right:22%;height:3px;border-radius:0 0 3px 3px;background:var(--akzent)}
+.leiste .zahl{position:absolute;top:7px;left:calc(50% + 6px);min-width:18px;height:18px;border-radius:9px;background:var(--orange);color:#fff;font-size:.7rem;display:grid;place-items:center;padding:0 4px}
+
+/* Karten, Knöpfe */
+.karte{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.karte.abschnitt1{border-left:5px solid #6fa8cf}.karte.abschnitt3{border-left:5px solid #6dbf8b}.karte.abschnitt6{border-left:5px solid #f0b46a}
+.zeile{display:flex;align-items:center;gap:10px}
+.zeile.zw{justify-content:space-between}
+.stapel>*+*{margin-top:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 18px;border-radius:12px;border:1px solid var(--line-strong);background:var(--panel);font-weight:600;cursor:pointer}
+.btn.primaer{background:var(--akzent);border-color:var(--akzent);color:#fff}
+.btn.gruen{background:var(--gruen);border-color:var(--gruen);color:#fff}
+.btn.leise{border-color:transparent;background:var(--panel2);color:var(--akzent-ink)}
+.btn.klein{min-height:40px;padding:0 12px;font-size:.9rem;border-radius:10px}
+.btn.voll{width:100%}
+.wahl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.wahl .btn{padding:0 6px;gap:6px;min-width:0;font-size:.92rem}
+.wahl .btn span{overflow:hidden;text-overflow:ellipsis}
+.btn:disabled{opacity:.5}
+.feld{display:block}
+.feld>span{display:block;font-size:.85rem;color:var(--muted);margin-bottom:4px}
+.feld input,.feld textarea,.feld select{width:100%;min-height:48px;border:1px solid var(--line-strong);border-radius:12px;background:#fff;padding:10px 12px}
+.feld textarea{min-height:92px;resize:vertical}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-size:.8rem;border:1px solid var(--line);background:var(--panel2);color:var(--muted)}
+.chip.neu{background:var(--s1);border-color:#b7d6ec;color:var(--s1i)}
+.chip.ok{background:var(--gruen-soft);border-color:#b9dcc2;color:var(--s3i)}
+.chip.warn{background:var(--orange-soft);border-color:#f2c79c;color:var(--s6i)}
+.chip.rot{background:var(--rot-soft);border-color:#ebbab4;color:var(--rot)}
+.leer{text-align:center;color:var(--muted);padding:28px 10px}
+.leer svg{width:56px;height:56px;color:var(--faint);margin-bottom:8px}
+.trenn{height:1px;background:var(--line);margin:12px 0}
+.hinweis{background:var(--s5);border:1px solid #f0dc94;color:var(--s5i);border-radius:12px;padding:10px 12px;font-size:.9rem}
+
+/* Plaketten F · B · M */
+.plk{display:inline-block;vertical-align:middle;flex:none}
+.plks{display:inline-flex;align-items:center}
+.plks .plk+.plk{margin-left:-7px}
+
+/* Listen */
+.liste{list-style:none;margin:0;padding:0}
+.liste>li{border-bottom:1px solid var(--line)}
+.liste>li:last-child{border-bottom:0}
+.eintrag{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;padding:12px 2px;min-height:52px}
+.eintrag .t{flex:1;min-width:0}
+.eintrag .t b{display:block;font-weight:600}
+.eintrag .t span{display:block;font-size:.82rem;color:var(--muted)}
+
+/* Woche */
+.tag{margin-bottom:12px}
+.tag h3{font-size:.9rem;color:var(--muted);margin:0 0 6px 2px;font-weight:600}
+.tag.heute h3{color:var(--akzent-ink)}
+.mahl{display:flex;gap:10px;align-items:flex-start;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:6px;width:100%;text-align:left}
+.mahl .slot{width:72px;flex:none;font-size:.8rem;color:var(--muted);padding-top:2px}
+.mahl .was{flex:1;min-width:0}
+.mahl .was b{display:block}
+.mahl .was span{font-size:.82rem;color:var(--muted)}
+
+/* Eingang */
+.vorschau{display:flex;gap:8px;flex-wrap:wrap}
+.vorschau figure{margin:0;position:relative;width:84px;height:84px;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+.vorschau img{width:100%;height:100%;object-fit:cover}
+.vorschau button{position:absolute;top:3px;right:3px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(31,42,48,.7);color:#fff;font-size:1rem;line-height:1}
+
+/* Rezept */
+.rz-kopf{display:flex;gap:10px;align-items:flex-start}
+.rz-kopf h1{flex:1}
+.herz{border:1px solid var(--line-strong);background:var(--panel);border-radius:12px;min-width:48px;min-height:48px;display:grid;place-items:center}
+.herz[aria-pressed="true"]{background:var(--rot-soft);border-color:#ebbab4}
+.zutaten{list-style:none;padding:0;margin:0}
+.zutaten li{padding:7px 0;border-bottom:1px dashed var(--line)}
+.zutaten li.abs{font-weight:700;color:var(--s3i);border-bottom:0;padding-top:12px}
+.schritte{padding-left:22px;margin:0}
+.schritte li{margin-bottom:10px}
+
+/* Test */
+.test{display:flex;gap:12px;align-items:flex-start}
+.test .st{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;flex:none;font-weight:700;background:var(--panel2);color:var(--faint);border:1px solid var(--line)}
+.test .st.ok{background:var(--gruen-soft);color:var(--s3i);border-color:#b9dcc2}
+.test .st.nein{background:var(--rot-soft);color:var(--rot);border-color:#ebbab4}
+.test .st.offen{background:var(--s5);color:var(--s5i);border-color:#f0dc94}
+.qr{display:flex;justify-content:center}
+.qr svg{max-width:100%;height:auto;display:block}
+code{font-family:ui-monospace,monospace;font-size:.9em;background:var(--panel2);padding:1px 5px;border-radius:6px;word-break:break-all}
+
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--leiste) + var(--unten) + 14px);z-index:9;background:var(--ink);color:#fff;border-radius:12px;padding:10px 16px;max-width:92vw;font-size:.92rem;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+.start{min-height:100dvh;display:flex;flex-direction:column;justify-content:center;padding:24px 18px;max-width:520px;margin:0 auto}
+.start .logo{width:64px;height:64px;border-radius:18px;margin-bottom:14px}
+.start .logo svg{width:34px;height:34px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toast" id="toast" role="status" hidden></div>
+<script>
+
+/* =====================================================================
+   QR-CODE (Byte-Modus, Fehlerkorrektur M) – eigener Encoder ohne Netz.
+   Nach dem Verfahren der QR-Norm (ISO/IEC 18004), Aufbau angelehnt an
+   Project Nayuki „QR Code generator“ (MIT).
+   ===================================================================== */
+const QR=(()=>{
+  const ECC=[[-1,7,10,15,20,26,18,20,24,30,18,20,24,26,30,22,24,28,30,28,28,28,28,30,30,26,28,30,30,30,30,30,30,30,30,30,30,30,30,30,30],
+             [-1,10,16,26,18,24,16,18,22,22,26,30,22,22,24,24,28,28,26,26,26,26,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28]];
+  const BLK=[[-1,1,1,1,1,1,2,2,2,2,4,4,4,4,4,6,6,6,6,7,8,8,9,9,10,12,12,12,13,14,15,16,17,18,19,19,20,21,22,24,25],
+             [-1,1,1,1,2,2,4,4,4,5,5,5,8,9,9,10,10,11,13,14,16,17,17,18,20,21,23,25,26,28,29,31,33,35,37,38,40,43,45,47,49]];
+  const FMT=[1,0]; // L, M
+  const bit=(x,i)=>((x>>>i)&1)!==0;
+  function rawModules(v){ let r=(16*v+128)*v+64; if(v>=2){ const n=Math.floor(v/7)+2; r-=(25*n-10)*n-55; if(v>=7) r-=36; } return r; }
+  function dataCw(v,e){ return Math.floor(rawModules(v)/8)-ECC[e][v]*BLK[e][v]; }
+  function mul(x,y){ let z=0; for(let i=7;i>=0;i--){ z=(z<<1)^((z>>>7)*0x11D); z^=((y>>>i)&1)*x; } return z; }
+  function rsDivisor(deg){ const r=new Array(deg).fill(0); r[deg-1]=1; let root=1;
+    for(let i=0;i<deg;i++){ for(let j=0;j<r.length;j++){ r[j]=mul(r[j],root); if(j+1<r.length) r[j]^=r[j+1]; } root=mul(root,2); } return r; }
+  function rsRem(data,div){ const r=div.map(()=>0); for(const b of data){ const f=b^r.shift(); r.push(0); div.forEach((c,i)=>r[i]^=mul(c,f)); } return r; }
+  function alignPos(v){ if(v===1) return []; const n=Math.floor(v/7)+2, size=v*4+17, step=v===32?26:Math.ceil((v*4+4)/(n*2-2))*2;
+    const r=[6]; for(let p=size-7;r.length<n;p-=step) r.splice(1,0,p); return r; }
+
+  function encode(text,eclName){
+    const e=eclName==='L'?0:1;
+    const bytes=Array.from(new TextEncoder().encode(text));
+    let v=1; for(;v<=40;v++){ const cc=v<10?8:16; if(4+cc+bytes.length*8<=dataCw(v,e)*8) break; }
+    if(v>40) throw new Error('Text zu lang für QR');
+    const cc=v<10?8:16, bits=[];
+    const put=(val,n)=>{ for(let i=n-1;i>=0;i--) bits.push((val>>>i)&1); };
+    put(4,4); put(bytes.length,cc); bytes.forEach(b=>put(b,8));
+    const cap=dataCw(v,e)*8;
+    put(0,Math.min(4,cap-bits.length)); put(0,(8-bits.length%8)%8);
+    for(let p=0xEC;bits.length<cap;p^=0xEC^0x11) put(p,8);
+    const data=[]; for(let i=0;i<bits.length;i+=8){ let b=0; for(let j=0;j<8;j++) b=(b<<1)|bits[i+j]; data.push(b); }
+    // Fehlerkorrektur + Verschachtelung
+    const nb=BLK[e][v], el=ECC[e][v], raw=Math.floor(rawModules(v)/8), nShort=nb-raw%nb, sLen=Math.floor(raw/nb);
+    const div=rsDivisor(el), blocks=[];
+    for(let i=0,k=0;i<nb;i++){ const dat=data.slice(k,k+sLen-el+(i<nShort?0:1)); k+=dat.length; const ecc=rsRem(dat,div); if(i<nShort) dat.push(0); blocks.push(dat.concat(ecc)); }
+    const cw=[]; for(let i=0;i<blocks[0].length;i++) blocks.forEach((b,j)=>{ if(i!==sLen-el||j>=nShort) cw.push(b[i]); });
+    // Matrix
+    const size=v*4+17, M=[...Array(size)].map(()=>new Array(size).fill(false)), F=[...Array(size)].map(()=>new Array(size).fill(false));
+    const setF=(x,y,d)=>{ M[y][x]=d; F[y][x]=true; };
+    for(let i=0;i<size;i++){ setF(6,i,i%2===0); setF(i,6,i%2===0); }
+    const finder=(x,y)=>{ for(let dy=-4;dy<=4;dy++) for(let dx=-4;dx<=4;dx++){ const d=Math.max(Math.abs(dx),Math.abs(dy)), xx=x+dx, yy=y+dy; if(xx>=0&&xx<size&&yy>=0&&yy<size) setF(xx,yy,d!==2&&d!==4); } };
+    finder(3,3); finder(size-4,3); finder(3,size-4);
+    const ap=alignPos(v), na=ap.length;
+    for(let i=0;i<na;i++) for(let j=0;j<na;j++){ if((i===0&&j===0)||(i===0&&j===na-1)||(i===na-1&&j===0)) continue;
+      for(let dy=-2;dy<=2;dy++) for(let dx=-2;dx<=2;dx++) setF(ap[i]+dx,ap[j]+dy,Math.max(Math.abs(dx),Math.abs(dy))!==1); }
+    const drawFormat=mask=>{
+      const d=FMT[e]<<3|mask; let r=d; for(let i=0;i<10;i++) r=(r<<1)^((r>>>9)*0x537); const b=(d<<10|r)^0x5412;
+      for(let i=0;i<=5;i++) setF(8,i,bit(b,i)); setF(8,7,bit(b,6)); setF(8,8,bit(b,7)); setF(7,8,bit(b,8));
+      for(let i=9;i<15;i++) setF(14-i,8,bit(b,i));
+      for(let i=0;i<8;i++) setF(size-1-i,8,bit(b,i)); for(let i=8;i<15;i++) setF(8,size-15+i,bit(b,i)); setF(8,size-8,true);
+    };
+    drawFormat(0);
+    if(v>=7){ let r=v; for(let i=0;i<12;i++) r=(r<<1)^((r>>>11)*0x1F25); const b=v<<12|r;
+      for(let i=0;i<18;i++){ const bt=bit(b,i), a=size-11+i%3, c=Math.floor(i/3); setF(a,c,bt); setF(c,a,bt); } }
+    let i=0;
+    for(let right=size-1;right>=1;right-=2){ if(right===6) right=5;
+      for(let vert=0;vert<size;vert++) for(let j=0;j<2;j++){ const x=right-j, up=((right+1)&2)===0, y=up?size-1-vert:vert;
+        if(!F[y][x]&&i<cw.length*8){ M[y][x]=bit(cw[i>>>3],7-(i&7)); i++; } } }
+    const maskFn=[(x,y)=>(x+y)%2===0,(x,y)=>y%2===0,(x,y)=>x%3===0,(x,y)=>(x+y)%3===0,(x,y)=>(Math.floor(x/3)+Math.floor(y/2))%2===0,
+      (x,y)=>x*y%2+x*y%3===0,(x,y)=>(x*y%2+x*y%3)%2===0,(x,y)=>((x+y)%2+x*y%3)%2===0];
+    const apply=m=>{ for(let y=0;y<size;y++) for(let x=0;x<size;x++) if(!F[y][x]&&maskFn[m](x,y)) M[y][x]=!M[y][x]; };
+    const penalty=()=>{ let p=0, dark=0;
+      for(let a=0;a<size;a++){ let rx=1, ry=1;
+        for(let b=1;b<size;b++){ if(M[a][b]===M[a][b-1]) rx++; else { if(rx>=5) p+=rx-2; rx=1; } if(M[b][a]===M[b-1][a]) ry++; else { if(ry>=5) p+=ry-2; ry=1; } }
+        if(rx>=5) p+=rx-2; if(ry>=5) p+=ry-2; }
+      for(let y=0;y<size-1;y++) for(let x=0;x<size-1;x++){ const c=M[y][x]; if(c===M[y][x+1]&&c===M[y+1][x]&&c===M[y+1][x+1]) p+=3; }
+      for(let y=0;y<size;y++) for(let x=0;x<size;x++) if(M[y][x]) dark++;
+      return p+Math.floor(Math.abs(dark*20-size*size*10)/(size*size))*10; };
+    let best=0, bestP=Infinity;
+    for(let m=0;m<8;m++){ apply(m); drawFormat(m); const p=penalty(); if(p<bestP){ bestP=p; best=m; } apply(m); }
+    apply(best); drawFormat(best);
+    return {size, modules:M, version:v};
+  }
+  function svg(text,px=6,ecl='M'){
+    const q=encode(text,ecl), b=4, n=q.size+2*b; let d='';
+    for(let y=0;y<q.size;y++) for(let x=0;x<q.size;x++) if(q.modules[y][x]) d+=`M${x+b},${y+b}h1v1h-1z`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n} ${n}" width="${n*px}" height="${n*px}" shape-rendering="crispEdges"><rect width="${n}" height="${n}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+  }
+  return {encode, svg};
+})();
+
+</script>
+<script>
+"use strict";
+const VERSION = "0.0.2 · M0";
+const PERS = {
+  B: { name: "Ben", farbe: "#3d7ea6", fl: "#d6e9f6", tinte: "#235d82", d: "M15.5 13V27M15.5 13H21a3.3 3.3 0 0 1 0 6.6H15.5M15.5 19.6H21.8a3.7 3.7 0 0 1 0 7.4H15.5" },
+  F: { name: "Felix", farbe: "#4f9466", fl: "#dcf0df", tinte: "#2f6b41", d: "M16 13V27M16 13H24.5M16 19.6H23" },
+  M: { name: "Marleen", farbe: "#e08c34", fl: "#fde3c4", tinte: "#8f4f10", d: "M13.5 27V13L20 21.5L26.5 13V27" }
+};
+const SLOTS = { frueh: "Frühstück", mittag: "Mittag", abend: "Abend", vor: "Vorkochen" };
+const TAGE = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+
+/* ---------- Hilfen ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function toast(t, ms = 3200) { const el = $("#toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, ms); }
+function plakette(p, s = 22) {
+  const x = PERS[p]; if (!x) return "";
+  return `<svg class="plk" width="${s}" height="${s}" viewBox="0 0 40 40" role="img" aria-label="${x.name}"><title>${x.name}</title><circle cx="20" cy="20" r="18" fill="${x.fl}" stroke="${x.farbe}" stroke-width="2.4"/><circle cx="20" cy="20" r="14.6" fill="none" stroke="${x.farbe}" stroke-width=".9" stroke-dasharray="2 1.6"/><path d="${x.d}" fill="none" stroke="${x.tinte}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+const plaketten = (ps, s) => ps.length ? `<span class="plks">${ps.map(p => plakette(p, s)).join("")}</span>` : "";
+function relZeit(iso) {
+  if (!iso) return "–"; const d = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (d < 90) return "gerade eben"; if (d < 3600) return `vor ${Math.round(d / 60)} min`;
+  if (d < 86400) return `vor ${Math.round(d / 3600)} h`; return `vor ${Math.round(d / 86400)} Tagen`;
+}
+function datumKurz(iso) { const d = new Date(iso); return `${TAGE[d.getDay()]} ${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.`; }
+function isoWoche(d) {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const tag = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - tag); const j = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+  return `${t.getUTCFullYear()}-W${String(Math.ceil(((t - j) / 864e5 + 1) / 7)).padStart(2, "0")}`;
+}
+const heuteKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const b64url = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64url = s => decodeURIComponent(escape(atob(s.replace(/-/g, "+").replace(/_/g, "/"))));
+const ICO = {
+  woche: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4M7.5 13.5h3M13.5 13.5h3M7.5 16.5h3"/></svg>',
+  rezepte: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13a8 8 0 0 0 16 0z"/><path d="M8 9c0-2 1-3 2-4M12 9c0-2.5 1-4 2.5-5M16 9c0-1.5.5-2.5 1.5-3"/></svg>',
+  wuensche: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20.5l-7.3-7a4.6 4.6 0 0 1 6.5-6.5l.8.8.8-.8a4.6 4.6 0 0 1 6.5 6.5z"/></svg>',
+  eingang: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13.5l2.2-7.1A2 2 0 0 1 8.1 5h7.8a2 2 0 0 1 1.9 1.4l2.2 7.1V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M4 13.5h4.5l1.5 2.5h4l1.5-2.5H20"/></svg>',
+  mehr: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18.5" cy="12" r="1.8"/></svg>',
+  logo: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 13a8 8 0 0 0 16 0z"/><path d="M8 9c0-2 1-3 2-4M12 9c0-2.5 1-4 2.5-5M16 9c0-1.5.5-2.5 1.5-3"/></svg>'
+};
+
+/* ---------- Speicher ---------- */
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem("svm_" + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem("svm_" + k, JSON.stringify(v)); } catch (e) { } },
+  del(k) { localStorage.removeItem("svm_" + k); }
+};
+const IDB = (() => {
+  let dbp;
+  const db = () => dbp || (dbp = new Promise((ok, err) => { const r = indexedDB.open("svm", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => ok(r.result); r.onerror = () => err(r.error); }));
+  const tx = async (mode, fn) => { const d = await db(); return new Promise((ok, err) => { const t = d.transaction("kv", mode); const s = t.objectStore("kv"); const r = fn(s); t.oncomplete = () => ok(r && r.result); t.onerror = () => err(t.error); }); };
+  return { get: k => tx("readonly", s => s.get(k)), set: (k, v) => tx("readwrite", s => s.put(v, k)), del: k => tx("readwrite", s => s.delete(k)) };
+})();
+
+/* ---------- Zustand ---------- */
+const A = {
+  geraet: LS.get("geraet", null),       // {url, token, id, person, name, admin}
+  paket: { revs: {}, rezepte: {}, woche: null, info: null, stand: {}, bilder: {} },
+  offen: [], meine: [], ausgang: [],
+  tab: "woche", sub: null, sync: { status: "", zeit: null, fehler: "" },
+  eingang: { url: "", text: "", notiz: "", bilder: [] }, q: "", installEvt: null
+};
+
+/* ---------- Server ---------- */
+async function api(op, daten = {}, ms = 30000) {
+  const g = A.geraet; if (!g || !g.url) throw new Error("nicht verbunden");
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(g.url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ ...daten, op, token: g.token, version: VERSION }), redirect: "follow", signal: ctl.signal });
+    const txt = await r.text(); let j;
+    try { j = JSON.parse(txt); } catch (e) { throw new Error("Antwort des Sync-Dienstes unlesbar (Bereitstellung als Web-App mit Zugriff „Jeder“?)"); }
+    if (j.auth === false && op !== "koppeln") { A.sync.fehler = "Gerät nicht mehr gekoppelt"; setSync("fehler"); }
+    return j;
+  } catch (e) { if (e.name === "AbortError") throw new Error("Zeitüberschreitung"); throw e; }
+  finally { clearTimeout(t); }
+}
+async function apiRoh(url, daten, ms = 30000) {
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
+  try { const r = await fetch(url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(daten), redirect: "follow", signal: ctl.signal }); return JSON.parse(await r.text()); }
+  finally { clearTimeout(t); }
+}
+function setSync(s) { A.sync.status = s; const w = $("#wolke"); if (w) zeichneWolke(w); }
+function zeichneWolke(w) {
+  const s = A.sync.status, wartet = A.ausgang.length;
+  w.className = "wolke " + (s === "ok" ? (wartet ? "warn" : "ok") : s === "fehler" || s === "offline" ? (s === "offline" ? "warn" : "fehler") : "");
+  w.textContent = s === "laeuft" ? "Sync …" : s === "offline" ? "offline" + (wartet ? ` · ${wartet} wartet` : "") : s === "fehler" ? "Sync-Fehler" : s === "ok" ? (wartet ? `${wartet} wartet` : "aktuell") : "–";
+}
+
+async function ladeLokal() {
+  const p = await IDB.get("paket"); if (p) A.paket = Object.assign(A.paket, p);
+  A.offen = (await IDB.get("offen")) || []; A.meine = (await IDB.get("meine")) || []; A.ausgang = (await IDB.get("ausgang")) || [];
+}
+async function holen() {
+  if (!A.geraet) return;
+  if (!navigator.onLine) { setSync("offline"); return; }
+  setSync("laeuft");
+  try {
+    const t0 = performance.now();
+    const r = await api("holen", { revs: A.paket.revs }, 60000);
+    if (!r.ok) throw new Error(r.fehler || "Fehler");
+    const P = A.paket;
+    for (const [teil, d] of Object.entries(r.teile || {})) {
+      if (teil === "rezepte") {
+        if (d.voll) P.rezepte = d.daten || {}; else { Object.assign(P.rezepte, d.daten || {}); (d.geloescht || []).forEach(id => delete P.rezepte[id]); }
+      } else if (teil === "bilder") {
+        if (d.voll) P.bilder = d.daten || {}; else { Object.assign(P.bilder, d.daten || {}); (d.geloescht || []).forEach(id => delete P.bilder[id]); }
+      } else P[teil] = d.daten;
+    }
+    P.revs = r.revs || P.revs; P.stand = r.stand || P.stand; P.geholt = new Date().toISOString(); P.ms = Math.round(performance.now() - t0);
+    A.offen = r.offen || []; A.meine = r.meine || [];
+    await IDB.set("paket", P); await IDB.set("offen", A.offen); await IDB.set("meine", A.meine);
+    A.sync.zeit = Date.now(); A.sync.fehler = ""; setSync("ok"); zeichne();
+  } catch (e) { A.sync.fehler = e.message; setSync(navigator.onLine ? "fehler" : "offline"); }
+}
+function neueId() { const n = (LS.get("seq", 0) || 0) + 1; LS.set("seq", n); return `${A.geraet.id}-${n}`; }
+async function aktion(a) {
+  a.id = neueId(); a.zeit = new Date().toISOString();
+  A.ausgang.push(a); await IDB.set("ausgang", A.ausgang); zeichne();
+  return senden();
+}
+let sendet = null;
+async function senden() {
+  if (sendet) return sendet;
+  sendet = (async () => {
+    if (!A.ausgang.length || !A.geraet) return true;
+    if (!navigator.onLine) { setSync("offline"); return false; }
+    setSync("laeuft");
+    try {
+      const paket = A.ausgang.slice(0, 10);
+      const r = await api("senden", { aktionen: paket }, 120000);
+      if (!r.ok) throw new Error(r.fehler || "Fehler");
+      const fertig = new Set([...(r.angenommen || []), ...(r.doppelt || []), ...(r.abgelehnt || []).map(x => x.id)]);
+      (r.abgelehnt || []).forEach(x => toast("Nicht angenommen: " + x.grund));
+      A.ausgang = A.ausgang.filter(a => !fertig.has(a.id)); await IDB.set("ausgang", A.ausgang);
+      (r.meine || []).forEach(m => {
+        A.meine = A.meine.filter(x => x.id !== m.id); A.meine.push(m);
+        if ((m.typ === "wunsch" || m.typ === "wunsch_frei") && m.status === "neu" && !A.offen.some(o => o.id === m.id))
+          A.offen.push({ id: m.id, person: m.person, typ: m.typ, rid: m.rid || null, an: m.an !== false, text: m.text || "", zeit: m.zeit });
+      });
+      await IDB.set("meine", A.meine); await IDB.set("offen", A.offen);
+      setSync("ok"); zeichne();
+      if (A.ausgang.length) { sendet = null; return senden(); }
+      return true;
+    } catch (e) { A.sync.fehler = e.message; setSync(navigator.onLine ? "fehler" : "offline"); return false; }
+  })();
+  try { return await sendet; } finally { sendet = null; }
+}
+
+/* ---------- Wünsche ---------- */
+function wuenscheVon(rid) {
+  const r = A.paket.rezepte[rid]; const w = new Set(Object.keys((r && r.wunsch) || {}).filter(p => PERS[p]));
+  const ereignisse = [...A.offen, ...A.ausgang.map(a => ({ ...a, person: A.geraet.person }))].filter(x => x.typ === "wunsch" && x.rid === rid)
+    .sort((a, b) => (a.zeit < b.zeit ? -1 : 1));
+  ereignisse.forEach(x => x.an === false ? w.delete(x.person) : w.add(x.person));
+  return ["B", "F", "M"].filter(p => w.has(p));
+}
+function alleWunschRezepte() {
+  const ids = new Set(Object.keys(A.paket.rezepte).filter(id => A.paket.rezepte[id].wunsch && Object.keys(A.paket.rezepte[id].wunsch).length));
+  [...A.offen, ...A.ausgang].filter(x => x.typ === "wunsch" && x.rid).forEach(x => ids.add(x.rid));
+  return [...ids].map(id => ({ id, p: wuenscheVon(id) })).filter(x => x.p.length);
+}
+const freieWuensche = () => [...A.offen.filter(x => x.typ === "wunsch_frei"), ...A.ausgang.filter(x => x.typ === "wunsch_frei").map(a => ({ ...a, person: A.geraet.person, wartet: true }))];
+
+/* ---------- Oberfläche ---------- */
+function zeichne() {
+  const app = $("#app");
+  if (!A.geraet) { app.innerHTML = startSeite(); bindeStart(); return; }
+  const g = A.geraet, p = PERS[g.person];
+  const n = A.ausgang.length;
+  const tabs = [["woche", "Woche"], ["rezepte", "Rezepte"], ["wuensche", "Wünsche"], ["eingang", "Eingang"], ["mehr", "Mehr"]];
+  app.innerHTML = `<header class="kopf"><div class="logo" aria-hidden="true">${ICO.logo}</div><div class="titel"><b>Scrambled Veggs</b><span>${esc(p ? "Hallo " + p.name : "")}</span></div>${plakette(g.person, 30)}<span class="wolke" id="wolke"></span></header>
+  <main id="inhalt">${inhalt()}</main>
+  <nav class="leiste" aria-label="Bereiche">${tabs.map(([k, t]) => `<button data-tab="${k}" ${A.tab === k ? 'aria-current="page"' : ""}>${ICO[k]}${t}${k === "eingang" && n ? `<span class="zahl">${n}</span>` : ""}</button>`).join("")}</nav>`;
+  zeichneWolke($("#wolke"));
+  app.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { A.tab = b.dataset.tab; A.sub = null; zeichne(); scrollTo(0, 0); });
+  binde();
+}
+function inhalt() {
+  switch (A.tab) {
+    case "woche": return seiteWoche();
+    case "rezepte": return A.sub ? seiteRezept(A.sub) : seiteRezepte();
+    case "wuensche": return seiteWuensche();
+    case "eingang": return seiteEingang();
+    case "mehr": return A.sub === "test" ? seiteTest() : A.sub === "admin" ? seiteAdmin() : seiteMehr();
+  }
+  return "";
+}
+const leer = (t, ico = ICO.rezepte) => `<div class="leer">${ico}<p>${t}</p></div>`;
+
+/* Woche */
+function seiteWoche() {
+  const W = A.paket.woche && (A.paket.woche.wochen || A.paket.woche);
+  if (!W || !Object.keys(W).length) return `<div class="karte">${leer("Noch kein Wochenplan veröffentlicht.<br><span class='klein'>Der Plan kommt aus dem Artefakt, sobald Ben ihn freigibt (Version 0.1).</span>", ICO.woche)}</div>`;
+  const jetzt = new Date(), wk = [isoWoche(jetzt), isoWoche(new Date(jetzt.getTime() + 7 * 864e5))];
+  const tage = {};
+  wk.forEach(w => Object.entries((W[w] && W[w].eintraege) || {}).forEach(([k, e]) => { const [d, s] = k.split("_"); if (d >= heuteKey()) (tage[d] = tage[d] || []).push([s, e]); }));
+  const ds = Object.keys(tage).sort();
+  if (!ds.length) return `<div class="karte">${leer("Für heute und die nächsten Tage ist nichts geplant.", ICO.woche)}</div>`;
+  const ord = { frueh: 0, mittag: 1, vor: 2, abend: 3 };
+  return ds.map(d => `<section class="tag ${d === heuteKey() ? "heute" : ""}"><h3>${d === heuteKey() ? "Heute · " : ""}${datumKurz(d + "T12:00")}</h3>${tage[d].sort((a, b) => (ord[a[0]] ?? 9) - (ord[b[0]] ?? 9)).map(([s, e]) => mahlzeit(s, e)).join("")}</section>`).join("")
+    + `<p class="klein muted">Plan veröffentlicht ${relZeit(A.paket.stand && A.paket.stand.woche)}</p>`;
+}
+function mahlzeit(s, e) {
+  const r = e.rid && A.paket.rezepte[e.rid];
+  const titel = e.typ === "rezept" ? (r ? r.titel : "(Rezept fehlt)") : e.typ === "rest" ? "Reste" + (r ? ": " + r.titel : "") : e.typ === "frei" ? e.text : e.typ === "bestellen" ? "Bestellen" : e.typ === "auslassen" ? "–" : (e.text || "");
+  const dazu = (e.dazu || []).map(x => A.paket.rezepte[x.rid] && A.paket.rezepte[x.rid].titel).filter(Boolean);
+  const zus = [e.port ? e.port + " P." : "", dazu.length ? "+ " + dazu.join(", ") : ""].filter(Boolean).join(" · ");
+  return `<button class="mahl" ${r ? `data-rezept="${esc(e.rid)}"` : ""}><span class="slot">${SLOTS[s] || esc(s)}</span><span class="was"><b>${esc(titel)}</b>${zus ? `<span>${esc(zus)}</span>` : ""}</span>${plaketten(e.wunsch_von || [], 20)}</button>`;
+}
+
+/* Rezepte */
+function seiteRezepte() {
+  const alle = Object.entries(A.paket.rezepte);
+  if (!alle.length) return `<div class="karte">${leer("Noch keine Rezepte auf diesem Gerät.<br><span class='klein'>Sie kommen mit Version 0.1 aus dem Artefakt.</span>")}</div>`;
+  const q = A.q.toLowerCase().split(/\s+/).filter(Boolean);
+  const treffer = alle.filter(([, r]) => !q.length || q.every(w => (r.titel || "").toLowerCase().includes(w)))
+    .sort((a, b) => (a[1].titel || "").localeCompare(b[1].titel || "", "de"));
+  const zeigen = treffer.slice(0, 150);
+  return `<label class="feld"><span>Suchen (${alle.length} Rezepte)</span><input id="suche" type="search" value="${esc(A.q)}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></label>
+  <ul class="liste karte" style="padding:2px 12px">${zeigen.map(([id, r]) => `<li><button class="eintrag" data-rezept="${esc(id)}"><span class="t"><b>${esc(r.titel)}</b><span>${esc([r.art, (r.kueche || []).join(", ")].filter(Boolean).join(" · "))}</span></span>${plaketten(wuenscheVon(id), 20)}</button></li>`).join("")}</ul>
+  ${treffer.length > zeigen.length ? `<p class="klein muted">${treffer.length - zeigen.length} weitere – Suche verfeinern.</p>` : ""}`;
+}
+function zeileZutat(z) {
+  if (z.abschnitt || z.a) return `<li class="abs">${esc(z.abschnitt || z.a)}</li>`;
+  const t = z.original || z.t || [z.menge ?? z.m, z.einheit ?? z.e, z.name ?? z.n].filter(x => x !== undefined && x !== null && x !== "").join(" ");
+  return `<li>${esc(t)}</li>`;
+}
+function seiteRezept(id) {
+  const r = A.paket.rezepte[id]; if (!r) return leer("Rezept nicht gefunden.");
+  const w = wuenscheVon(id), mein = w.includes(A.geraet.person);
+  const zeit = r.zeit && (r.zeit.gesamt || r.zeit.arbeit);
+  return `<button class="btn leise klein" data-zurueck>← zurück</button>
+  <div class="karte"><div class="rz-kopf"><h1>${esc(r.titel)}</h1><button class="herz" data-wunsch="${esc(id)}" aria-pressed="${mein}" aria-label="Wunsch">${mein ? "♥" : "♡"}</button></div>
+  <p class="muted klein">${esc([r.art, (r.kueche || []).join(", "), r.portionen ? r.portionen + " Portionen" : "", zeit ? zeit + " min" : ""].filter(Boolean).join(" · "))}</p>
+  ${w.length ? `<p class="zeile klein">${plaketten(w, 24)}<span>${w.map(p => PERS[p].name).join(", ")} ${w.length > 1 ? "wünschen" : "wünscht"} sich das</span></p>` : ""}</div>
+  <div class="karte abschnitt3"><h2>Zutaten</h2><ul class="zutaten">${(r.zutaten || []).map(zeileZutat).join("")}</ul></div>
+  <div class="karte abschnitt1"><h2>Zubereitung</h2><ol class="schritte">${(r.schritte || []).map(s => `<li>${esc(typeof s === "string" ? s : s.text)}</li>`).join("")}</ol></div>
+  <p class="klein muted">Kochmodus mit Timern kommt mit Version 0.1.</p>`;
+}
+
+/* Wünsche */
+function seiteWuensche() {
+  const rz = alleWunschRezepte(), fr = freieWuensche(), ich = A.geraet.person;
+  const gruppe = p => {
+    const r = rz.filter(x => x.p.includes(p)), f = fr.filter(x => x.person === p);
+    if (!r.length && !f.length) return "";
+    return `<div class="karte"><div class="zeile">${plakette(p, 30)}<h2>${PERS[p].name}</h2></div><ul class="liste">${r.map(x => { const re = A.paket.rezepte[x.id]; return `<li><button class="eintrag" data-rezept="${esc(x.id)}"><span class="t"><b>${esc(re ? re.titel : "Rezept " + x.id)}</b></span><span class="chip">♥</span></button></li>`; }).join("")}${f.map(x => `<li class="eintrag"><span class="t"><b>„${esc(x.text)}“</b><span>${x.wartet ? "wartet auf Netz" : "freier Wunsch · " + relZeit(x.zeit)}</span></span></li>`).join("")}</ul></div>`;
+  };
+  const inh = ["M", "F", "B"].map(gruppe).join("");
+  return `<div class="karte stapel"><h2>Was möchtest du essen?</h2><p class="klein muted">Rezepte wünschst du mit ♡ in der Rezeptansicht. Hier geht auch ein freier Wunsch, z. B. „Lasagne“.</p>
+  <div class="zeile"><label class="feld" style="flex:1"><span class="klein">Freier Wunsch</span><input id="freiText" maxlength="300" enterkeyhint="send" placeholder="z. B. Lasagne"></label></div>
+  <button class="btn primaer voll" id="freiSenden">${plakette(ich, 22)} Wunsch senden</button></div>
+  ${inh || `<div class="karte">${leer("Noch keine Wünsche.", ICO.wuensche)}</div>`}`;
+}
+
+/* Eingang */
+function seiteEingang() {
+  const E = A.eingang;
+  const meine = [...A.ausgang.filter(a => a.typ === "eingang").map(a => ({ ...a, status: "wartet", bilder: (a.bilder || []).length })), ...A.meine.filter(m => m.typ === "eingang")]
+    .sort((a, b) => (a.zeit < b.zeit ? 1 : -1));
+  const chip = m => m.status === "wartet" ? '<span class="chip warn">wartet auf Netz</span>' : m.status === "neu" ? '<span class="chip neu">bei Ben</span>' : m.status === "uebernommen" ? '<span class="chip ok">übernommen</span>' : m.status === "verworfen" ? '<span class="chip rot">verworfen</span>' : `<span class="chip">${esc(m.status)}</span>`;
+  return `<div class="karte stapel"><h2>Rezeptidee an Ben</h2>
+  <p class="klein muted">Tipp: Aus Instagram, TikTok oder Pinterest lieber Screenshots schicken. Bei Rezeptseiten (z. B. chefkoch.de) reicht der Link. Am schnellsten: in der anderen App „Teilen“ → Scrambled Veggs.</p>
+  <label class="feld"><span>Link</span><input id="eUrl" type="url" inputmode="url" value="${esc(E.url)}" placeholder="https://…" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+  <div><span class="klein muted">Screenshots (bis 6)</span><div class="vorschau" id="eVorschau" style="margin-top:6px">${E.bilder.map((b, i) => `<figure><img src="${b.url}" alt="Screenshot ${i + 1}"><button data-bildweg="${i}" aria-label="entfernen">×</button></figure>`).join("")}</div>
+  <label class="btn leise klein" style="margin-top:8px">＋ Bilder wählen<input id="eDatei" type="file" accept="image/*" multiple hidden></label></div>
+  <label class="feld"><span>Rezepttext oder Wunsch (optional)</span><textarea id="eText">${esc(E.text)}</textarea></label>
+  <label class="feld"><span>Notiz für Ben (optional)</span><input id="eNotiz" value="${esc(E.notiz)}" placeholder="z. B. für Samstag" maxlength="500"></label>
+  <button class="btn primaer voll" id="eSenden">${plakette(A.geraet.person, 22)} An Ben senden</button>
+  <p class="klein muted">Screenshots landen in Bens Google Drive. Vorher prüfen, dass nichts Privates darauf ist.</p></div>
+  <div class="karte"><h2>Meine Einsendungen</h2>${meine.length ? `<ul class="liste">${meine.map(m => `<li class="eintrag"><span class="t"><b>${esc(m.titel || m.rezept_titel || (m.url ? m.url.replace(/^https?:\/\/(www\.)?/, "").slice(0, 48) : "") || (m.text || "").slice(0, 48) || (m.bilder ? m.bilder + " Screenshot(s)" : "Einsendung"))}</b><span>${relZeit(m.zeit)}${m.bilder ? " · " + m.bilder + " Bild(er)" : ""}${m.grund ? " · " + esc(m.grund) : ""}${m.link_status && m.link_status !== "rezept" ? " · Link: " + esc(m.link_status) : ""}</span></span>${chip(m)}</li>`).join("")}</ul>` : leer("Noch nichts geschickt.", ICO.eingang)}</div>`;
+}
+
+/* Mehr */
+function seiteMehr() {
+  const g = A.geraet;
+  return `<div class="karte"><div class="zeile">${plakette(g.person, 44)}<div><h2>${esc(PERS[g.person].name)}</h2><p class="klein muted">Gerät „${esc(g.name)}“ · ${g.admin ? "Admin" : "gekoppelt"}</p></div></div></div>
+  <div class="karte stapel"><div class="zeile zw"><h2>Abgleich</h2><span class="wolke" id="wolke2"></span></div>
+  <p class="klein muted">Zuletzt ${A.sync.zeit ? relZeit(new Date(A.sync.zeit).toISOString()) : "–"} · ${Object.keys(A.paket.rezepte).length} Rezepte · ${A.ausgang.length} wartend${A.sync.fehler ? `<br><span style="color:var(--rot)">${esc(A.sync.fehler)}</span>` : ""}</p>
+  <button class="btn voll" id="jetztSync">Jetzt abgleichen</button>
+  ${A.installEvt ? '<button class="btn gruen voll" id="installieren">App installieren</button>' : ""}</div>
+  <div class="karte"><ul class="liste"><li><button class="eintrag" data-sub="test"><span class="t"><b>Umgebungstest</b><span>Für die Erprobung (Phase M0)</span></span>›</button></li>
+  ${g.admin ? '<li><button class="eintrag" data-sub="admin"><span class="t"><b>Admin</b><span>Geräte koppeln und sperren, Selbsttest</span></span>›</button></li>' : ""}
+  <li><button class="eintrag" id="entkoppeln"><span class="t"><b>Dieses Gerät entkoppeln</b><span>Daten auf dem Handy löschen</span></span></button></li></ul></div>
+  <p class="klein faint">Scrambled Veggs Mobil ${VERSION}</p>`;
+}
+
+/* Umgebungstest */
+const T = LS.get("tests", {});
+function testZeile(nr, titel, st, text, knopf) {
+  const k = st === true ? "ok" : st === false ? "nein" : st === "offen" ? "offen" : "";
+  return `<div class="karte test"><span class="st ${k}">${st === true ? "✓" : st === false ? "✗" : st === "offen" ? "?" : nr}</span><div style="flex:1"><h3>${titel}</h3><p class="klein muted" style="margin:4px 0 8px">${text}</p>${knopf || ""}</div></div>`;
+}
+function seiteTest() {
+  const standalone = matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: minimal-ui)").matches;
+  T.standalone = standalone;
+  const wl = "wakeLock" in navigator;
+  return `<button class="btn leise klein" data-zurueck>← zurück</button><h1 style="margin:10px 0">Umgebungstest</h1>
+  ${testZeile("1", "Sync-Dienst erreichbar (M-U4)", T.ping == null ? null : T.ping > 0, T.ping > 0 ? `Antwort in ${T.ping} ms` : T.ping === 0 ? "keine Antwort" : "", '<button class="btn klein" id="tPing">Prüfen</button>')}
+  ${testZeile("2", "Als App installiert (M-U4)", standalone, standalone ? "Läuft als eigene App." : "Chrome-Menü ⋮ → <b>App installieren</b> bzw. „Zum Startbildschirm hinzufügen“. Danach die App über das neue Symbol öffnen und diesen Test erneut aufrufen.", A.installEvt ? '<button class="btn gruen klein" id="installieren2">App installieren</button>' : "")}
+  ${testZeile("3", "Teilen-Menü (M-U5)", T.geteilt ? true : (T.geteiltNein ? false : null), T.geteilt ? `Zuletzt geteilt: ${esc(T.geteilt)}` : "Screenshot machen → „Teilen“ → <b>Scrambled Veggs</b>. Danach einen Link aus Chrome teilen. Erscheint Scrambled Veggs nicht im Menü:", T.geteilt ? "" : '<button class="btn klein" id="tTeilenNein">Erscheint nicht</button>')}
+  ${testZeile("4", "Bildschirm bleibt an (M-U6)", T.wake === true ? true : T.wake === false ? false : (T.wakeLaeuft ? "offen" : null), !wl ? "Diese Funktion fehlt im Browser." : T.wakeLaeuft ? `Läuft … Handy 2 Minuten nicht berühren. Noch <b id="wlRest">120</b> s.` : T.wake != null ? (T.wake ? "Bildschirm blieb an." : "Bildschirm ging aus.") : "Start drücken, Handy hinlegen und 2 Minuten nicht berühren.", T.wakeFrage ? '<div class="zeile"><button class="btn gruen klein" id="tWakeJa">Blieb an</button><button class="btn klein" id="tWakeNein">Ging aus</button></div>' : (wl && !T.wakeLaeuft ? '<button class="btn klein" id="tWake">Start (2 min)</button>' : ""))}
+  ${testZeile("5", "Ladezeit 3 MB (M-U8)", T.laden ? T.laden < 10000 : null, T.laden ? `${(T.laden / 1000).toFixed(1)} s für 3 MB` : "Misst, wie lange das erste Laden aller Rezepte etwa dauert. Bitte im WLAN.", '<button class="btn klein" id="tLaden">Messen</button>')}
+  ${testZeile("6", "Vibration bei Timern", T.vib === true ? true : T.vib === false ? false : null, "vibrate" in navigator ? "Drücken – spürst du ein kurzes Brummen?" : "Funktion fehlt.", T.vibFrage ? '<div class="zeile"><button class="btn gruen klein" id="tVibJa">Gespürt</button><button class="btn klein" id="tVibNein">Nichts</button></div>' : '<button class="btn klein" id="tVib">Brummen</button>')}
+  <div class="karte klein muted">${esc(navigator.userAgent)}<br>Bildschirm ${screen.width}×${screen.height} · Fenster ${innerWidth}×${innerHeight} · Faktor ${devicePixelRatio}</div>
+  <button class="btn primaer voll" id="tSenden">Ergebnisse an Ben senden</button>`;
+}
+
+/* Admin */
+function seiteAdmin() {
+  const K = A.kopplung;
+  return `<button class="btn leise klein" data-zurueck>← zurück</button><h1 style="margin:10px 0">Admin</h1>
+  <div class="karte stapel"><h2>Gerät koppeln</h2><p class="klein muted">Person wählen. Der Code gilt 15 Minuten und nur einmal. Das andere Handy scannt ihn mit der Kamera.</p>
+  <label class="feld"><span>Gerätename (optional)</span><input id="kName" placeholder="z. B. Galaxy S21" maxlength="40"></label>
+  <div class="wahl">${["M", "F", "B"].map(p => `<button class="btn" data-koppeln="${p}">${plakette(p, 26)}<span>${PERS[p].name}</span></button>`).join("")}</div>
+  ${K ? `<div class="trenn"></div><p class="zeile">${plakette(K.person, 26)}<b>Für ${PERS[K.person].name}</b> · gültig bis ${new Date(K.bis).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}</p><div class="qr" id="qrBox"></div><p class="klein">Code: <code>${esc(K.code)}</code></p><button class="btn voll" id="linkKopieren">Link kopieren (z. B. per Messenger schicken)</button>` : ""}</div>
+  <div class="karte"><h2>Geräte</h2><div id="geraeteListe"><p class="klein muted">Wird geladen …</p></div></div>
+  <div class="karte stapel"><h2>Sync-Dienst</h2><div class="zeile"><button class="btn klein" id="selbsttest">Selbsttest</button><button class="btn klein" id="verarbeiten">Artefakt-Dateien übernehmen</button></div><pre id="adminAus" class="klein" style="white-space:pre-wrap;margin:0"></pre></div>`;
+}
+function kopplungsLink(K) { return location.origin + location.pathname.replace(/index\.html$/, "") + "#k=" + b64url(JSON.stringify({ u: A.geraet.url, c: K.code })); }
+
+/* Startseite (nicht gekoppelt) */
+function startSeite() {
+  const k = A.kopplungsDaten;
+  return `<div class="start"><div class="logo">${ICO.logo}</div><h1>Scrambled Veggs</h1>
+  ${k ? `<p class="muted">Dieses Handy wird gekoppelt …</p><p id="kopplungStatus"></p>` : `<p class="muted">Wochenplan, Rezepte und Wünsche aus Bens Küche.</p>
+  <div class="karte stapel" style="margin-top:18px"><p class="klein">Um dieses Handy zu verbinden, den QR-Code aus Bens App scannen.</p>
+  <details><summary class="klein muted">Ben: erstes Gerät einrichten</summary><div class="stapel" style="margin-top:10px">
+  <label class="feld"><span>Web-App-URL des Sync-Dienstes</span><input id="sUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+  <label class="feld"><span>Admin-Schlüssel</span><input id="sKey" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+  <label class="feld"><span>Gerätename</span><input id="sName" value="${/Android/.test(navigator.userAgent) ? "Handy" : "PC"}"></label>
+  <button class="btn primaer voll" id="sVerbinden">Verbinden</button><p id="sMeldung" class="klein"></p></div></details></div>`}</div>`;
+}
+function bindeStart() {
+  const b = $("#sVerbinden");
+  if (b) b.onclick = async () => {
+    const url = $("#sUrl").value.trim(), key = $("#sKey").value.trim(), name = $("#sName").value.trim() || "Gerät";
+    const m = $("#sMeldung"); m.textContent = "Verbinde …";
+    if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url) && !/^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(url)) { m.textContent = "Die URL muss mit https://script.google.com/ beginnen."; return; }
+    try {
+      const r = await apiRoh(url, { op: "koppeln", adminKey: key, name, version: VERSION });
+      if (!r.ok) { m.textContent = r.fehler || "Fehler"; return; }
+      await gekoppelt(url, r, name);
+    } catch (e) { m.textContent = "Keine Verbindung: " + e.message; }
+  };
+}
+async function koppelnAusLink() {
+  const k = A.kopplungsDaten, st = () => $("#kopplungStatus");
+  try {
+    const name = /SM-G99/.test(navigator.userAgent) ? "Galaxy S21" : /Pixel 5/.test(navigator.userAgent) ? "Pixel 5" : /Pixel 7/.test(navigator.userAgent) ? "Pixel 7 Pro" : (/Android/.test(navigator.userAgent) ? "Handy" : "PC");
+    const r = await apiRoh(k.u, { op: "koppeln", code: k.c, name, version: VERSION });
+    if (!r.ok) { st().innerHTML = `<span class="chip rot">${esc(r.fehler || "Fehler")}</span><br><span class="klein muted">Ben soll einen neuen Code erzeugen.</span>`; return; }
+    await gekoppelt(k.u, r, name);
+    toast(`Hallo ${PERS[r.geraet.person].name}! Jetzt im Chrome-Menü ⋮ „App installieren“ wählen.`, 7000);
+  } catch (e) { st().innerHTML = `<span class="chip rot">Keine Verbindung</span><br><span class="klein muted">${esc(e.message)}</span>`; }
+}
+async function gekoppelt(url, r, name) {
+  A.geraet = { url, token: r.token, id: r.geraet.id, person: r.geraet.person, name: r.geraet.name || name, admin: !!r.geraet.admin };
+  LS.set("geraet", A.geraet); LS.set("seq", 0); A.kopplungsDaten = null;
+  history.replaceState(null, "", location.pathname);
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
+  A.tab = "woche"; zeichne(); holen();
+}
+
+/* ---------- Ereignisse ---------- */
+function binde() {
+  const I = $("#inhalt");
+  I.querySelectorAll("[data-rezept]").forEach(b => b.onclick = () => { A.tab = "rezepte"; A.sub = b.dataset.rezept; zeichne(); scrollTo(0, 0); });
+  I.querySelectorAll("[data-zurueck]").forEach(b => b.onclick = () => { A.sub = null; zeichne(); });
+  I.querySelectorAll("[data-sub]").forEach(b => b.onclick = () => { A.sub = b.dataset.sub; zeichne(); scrollTo(0, 0); if (A.sub === "admin") ladeGeraete(); });
+  const s = $("#suche"); if (s) s.oninput = () => { A.q = s.value; const pos = s.selectionStart; zeichne(); const n = $("#suche"); n.focus(); n.setSelectionRange(pos, pos); };
+  I.querySelectorAll("[data-wunsch]").forEach(b => b.onclick = async () => {
+    const rid = b.dataset.wunsch, an = !wuenscheVon(rid).includes(A.geraet.person);
+    await aktion({ typ: "wunsch", rid, an }); toast(an ? "Wunsch gespeichert" : "Wunsch entfernt");
+  });
+  const fs = $("#freiSenden"); if (fs) fs.onclick = async () => { const t = $("#freiText").value.trim(); if (!t) return; await aktion({ typ: "wunsch_frei", text: t }); toast("Wunsch an Ben geschickt"); };
+  bindeEingang(); bindeMehr(); bindeTest(); bindeAdmin();
+}
+function bindeEingang() {
+  const E = A.eingang, u = $("#eUrl"); if (!u) return;
+  u.oninput = () => E.url = u.value; $("#eText").oninput = e => E.text = e.target.value; $("#eNotiz").oninput = e => E.notiz = e.target.value;
+  $("#eDatei").onchange = async e => { await bilderDazu([...e.target.files]); };
+  document.querySelectorAll("[data-bildweg]").forEach(b => b.onclick = () => { const i = +b.dataset.bildweg; URL.revokeObjectURL(E.bilder[i].url); E.bilder.splice(i, 1); zeichne(); });
+  $("#eSenden").onclick = async () => {
+    let url = E.url.trim(); const text = E.text.trim();
+    if (!url) { const m = text.match(/https?:\/\/\S+/); if (m) url = m[0]; }
+    if (!url && !text && !E.bilder.length) { toast("Bitte Link, Screenshot oder Text angeben"); return; }
+    if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
+    const btn = $("#eSenden"); btn.disabled = true; btn.textContent = "Bereite vor …";
+    try {
+      const bilder = [];
+      for (const b of E.bilder) bilder.push(await verkleinern(b.blob));
+      await aktion({ typ: "eingang", art: bilder.length ? "bild" : url ? "link" : "text", url, text, notiz: E.notiz.trim(), bilder });
+      E.bilder.forEach(b => URL.revokeObjectURL(b.url));
+      A.eingang = { url: "", text: "", notiz: "", bilder: [] }; zeichne();
+      toast(A.ausgang.some(a => a.typ === "eingang") ? "Gespeichert – wird gesendet, sobald Netz da ist" : "An Ben geschickt");
+    } catch (e) { toast("Fehler: " + e.message); btn.disabled = false; }
+  };
+}
+async function bilderDazu(files) {
+  const E = A.eingang;
+  for (const f of files) { if (!/^image\//.test(f.type) || E.bilder.length >= 6) continue; E.bilder.push({ blob: f, url: URL.createObjectURL(f) }); }
+  zeichne();
+}
+async function verkleinern(blob, max = 1600) {
+  const bmp = await createImageBitmap(blob);
+  const f = Math.min(1, max / Math.max(bmp.width, bmp.height)), w = Math.round(bmp.width * f), h = Math.round(bmp.height * f);
+  const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d");
+  x.fillStyle = "#fff"; x.fillRect(0, 0, w, h); x.drawImage(bmp, 0, 0, w, h); bmp.close && bmp.close();
+  const jpg = await new Promise(ok => c.toBlob(ok, "image/jpeg", .84));
+  const daten = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.readAsDataURL(jpg); });
+  return { daten, typ: "image/jpeg" };
+}
+function bindeMehr() {
+  const j = $("#jetztSync"); if (j) j.onclick = async () => { await senden(); await holen(); toast(A.sync.fehler ? "Fehler: " + A.sync.fehler : "Abgeglichen"); };
+  const w2 = $("#wolke2"); if (w2) zeichneWolke(w2);
+  ["#installieren", "#installieren2"].forEach(s => { const b = $(s); if (b) b.onclick = async () => { A.installEvt.prompt(); await A.installEvt.userChoice; A.installEvt = null; zeichne(); }; });
+  const ent = $("#entkoppeln"); if (ent) ent.onclick = async () => {
+    if (!confirm("Dieses Gerät wirklich entkoppeln? Nicht gesendete Einträge gehen verloren.")) return;
+    LS.del("geraet"); await IDB.del("paket"); await IDB.del("ausgang"); await IDB.del("offen"); await IDB.del("meine");
+    location.reload();
+  };
+}
+function bindeTest() {
+  const sv = () => { LS.set("tests", T); zeichne(); };
+  const p = $("#tPing"); if (p) p.onclick = async () => { const t0 = performance.now(); try { const r = await api("ping"); T.ping = r.ok ? Math.round(performance.now() - t0) : 0; } catch (e) { T.ping = 0; } sv(); };
+  const tn = $("#tTeilenNein"); if (tn) tn.onclick = () => { T.geteiltNein = true; sv(); };
+  const wk = $("#tWake"); if (wk) wk.onclick = async () => {
+    try {
+      const lock = await navigator.wakeLock.request("screen"); T.wakeLaeuft = true; T.wakeApi = true; sv();
+      let rest = 120; const iv = setInterval(() => { rest--; const el = $("#wlRest"); if (el) el.textContent = rest; if (rest <= 0) { clearInterval(iv); lock.release().catch(() => { }); T.wakeLaeuft = false; T.wakeFrage = true; sv(); } }, 1000);
+    } catch (e) { T.wake = false; T.wakeApi = "Fehler: " + e.message; sv(); }
+  };
+  const wj = $("#tWakeJa"), wn = $("#tWakeNein");
+  if (wj) wj.onclick = () => { T.wake = true; T.wakeFrage = false; sv(); };
+  if (wn) wn.onclick = () => { T.wake = false; T.wakeFrage = false; sv(); };
+  const ld = $("#tLaden"); if (ld) ld.onclick = async () => { ld.disabled = true; ld.textContent = "Lädt …"; const t0 = performance.now(); try { const r = await api("testdaten", { kb: 3000 }, 90000); T.laden = r.ok ? Math.round(performance.now() - t0) : 0; } catch (e) { T.laden = 0; } sv(); };
+  const vb = $("#tVib"); if (vb) vb.onclick = () => { navigator.vibrate && navigator.vibrate([90, 70, 90]); T.vibFrage = true; sv(); };
+  const vj = $("#tVibJa"), vn = $("#tVibNein");
+  if (vj) vj.onclick = () => { T.vib = true; T.vibFrage = false; sv(); };
+  if (vn) vn.onclick = () => { T.vib = false; T.vibFrage = false; sv(); };
+  const ts = $("#tSenden"); if (ts) ts.onclick = async () => {
+    const daten = { ...T, ua: navigator.userAgent, bildschirm: `${screen.width}x${screen.height}@${devicePixelRatio}`, fenster: `${innerWidth}x${innerHeight}`, standalone: matchMedia("(display-mode: standalone)").matches, wakeLockApi: "wakeLock" in navigator, shareTargetSW: !!navigator.serviceWorker?.controller, version: VERSION, paketMs: A.paket.ms || null, rezepte: Object.keys(A.paket.rezepte).length };
+    await aktion({ typ: "test", daten }); toast("Ergebnisse gesendet – danke!");
+  };
+}
+async function ladeGeraete() {
+  try {
+    const r = await api("geraete"); const el = $("#geraeteListe"); if (!el) return;
+    if (!r.ok) { el.textContent = r.fehler; return; }
+    el.innerHTML = `<ul class="liste">${r.geraete.map(g => `<li class="eintrag"><span>${plakette(g.person, 30)}</span><span class="t"><b>${esc(g.name)}${g.id === A.geraet.id ? " (dieses)" : ""}</b><span>${PERS[g.person].name} · zuletzt ${relZeit(g.zuletzt)}${g.version ? " · " + esc(g.version) : ""}${g.gesperrt ? " · <b style='color:var(--rot)'>gesperrt</b>" : ""}</span></span>${g.id === A.geraet.id ? "" : `<button class="btn klein" data-sperren="${g.id}" data-auf="${g.gesperrt ? 1 : ""}">${g.gesperrt ? "Freigeben" : "Sperren"}</button>`}</li>`).join("")}</ul>`;
+    el.querySelectorAll("[data-sperren]").forEach(b => b.onclick = async () => { if (!b.dataset.auf && !confirm("Gerät sperren? Es muss danach neu gekoppelt werden.")) return; await api("sperren", { id: b.dataset.sperren, aufheben: !!b.dataset.auf }); ladeGeraete(); });
+  } catch (e) { const el = $("#geraeteListe"); if (el) el.textContent = e.message; }
+}
+function bindeAdmin() {
+  document.querySelectorAll("[data-koppeln]").forEach(b => b.onclick = async () => {
+    try {
+      const r = await api("code", { person: b.dataset.koppeln, name: $("#kName").value.trim() });
+      if (!r.ok) { toast(r.fehler); return; }
+      A.kopplung = r; zeichne(); ladeGeraete();
+    } catch (e) { toast(e.message); }
+  });
+  const q = $("#qrBox");
+  if (q && A.kopplung) {
+    try { const l = kopplungsLink(A.kopplung), n = QR.encode(l, "M").size + 8; q.innerHTML = QR.svg(l, Math.max(3, Math.floor(Math.min(innerWidth - 80, 320) / n)), "M"); }
+    catch (e) { q.textContent = e.message; }
+  }
+  const lk = $("#linkKopieren"); if (lk) lk.onclick = async () => { const l = kopplungsLink(A.kopplung); try { if (navigator.share) await navigator.share({ title: "Scrambled Veggs koppeln", url: l }); else { await navigator.clipboard.writeText(l); toast("Link kopiert"); } } catch (e) { try { await navigator.clipboard.writeText(l); toast("Link kopiert"); } catch (e2) { prompt("Link:", l); } } };
+  const stt = $("#selbsttest"); if (stt) stt.onclick = async () => { $("#adminAus").textContent = "…"; const r = await api("selbsttest"); $("#adminAus").textContent = JSON.stringify(r, null, 1); };
+  const vb = $("#verarbeiten"); if (vb) vb.onclick = async () => { $("#adminAus").textContent = "…"; const r = await api("verarbeiten"); $("#adminAus").textContent = JSON.stringify(r, null, 1); holen(); };
+}
+
+/* ---------- Geteilte Inhalte (Teilen-Menü) ---------- */
+async function geteiltUebernehmen() {
+  const g = await IDB.get("geteilt"); if (!g) return;
+  await IDB.del("geteilt");
+  const E = A.eingang, text = [g.title, g.text].filter(Boolean).join("\n").trim();
+  let url = g.url || ""; if (!url) { const m = text.match(/https?:\/\/\S+/); if (m) url = m[0]; }
+  if (url) E.url = url;
+  const rest = text.replace(url, "").trim(); if (rest && rest !== url) E.text = rest;
+  (g.bilder || []).forEach(b => { if (E.bilder.length < 6) E.bilder.push({ blob: b.blob, url: URL.createObjectURL(b.blob) }); });
+  T.geteilt = `${new Date(g.zeit).toLocaleString("de-DE")} · ${(g.bilder || []).length} Bild(er)${url ? " · Link" : ""}`; LS.set("tests", T);
+  A.tab = "eingang"; A.sub = null;
+}
+
+/* ---------- Start ---------- */
+async function start() {
+  const h = location.hash.match(/#k=([\w-]+)/);
+  if (h) { try { const k = JSON.parse(unb64url(h[1])); if (k.u && k.c) A.kopplungsDaten = k; } catch (e) { } }
+  await ladeLokal();
+  if (new URLSearchParams(location.search).has("geteilt") || (await IDB.get("geteilt"))) { await geteiltUebernehmen(); history.replaceState(null, "", location.pathname); }
+  if (A.kopplungsDaten && A.geraet) {
+    if (!confirm("Dieses Gerät ist schon gekoppelt. Neu koppeln?")) { A.kopplungsDaten = null; history.replaceState(null, "", location.pathname); }
+    else { A.geraet = null; LS.del("geraet"); }
+  }
+  zeichne();
+  if (A.kopplungsDaten) { koppelnAusLink(); return; }
+  if (A.geraet) { senden(); holen(); }
+}
+addEventListener("online", () => { senden(); holen(); });
+addEventListener("offline", () => setSync("offline"));
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && A.geraet && Date.now() - (A.sync.zeit || 0) > 60000) { senden(); holen(); } });
+setInterval(() => { if (document.visibilityState === "visible" && A.geraet) { senden(); holen(); } }, 5 * 60000);
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); A.installEvt = e; if (A.tab === "mehr") zeichne(); });
+addEventListener("appinstalled", () => { A.installEvt = null; toast("Installiert – ab jetzt über das Symbol starten"); });
+if ("serviceWorker" in navigator && isSecureContext) {
+  navigator.serviceWorker.register("sw.js").catch(() => { });
+  let hatteController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (hatteController) toast("Neue Version geladen", 4000); hatteController = true; });
+}
+start();
+</script>
+</body>
+</html>
