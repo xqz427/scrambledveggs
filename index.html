@@ -165,6 +165,23 @@ details.frueher>summary{font-size:.85rem;color:var(--muted);margin:0 2px 10px;mi
 .schalter button{min-height:40px;border-radius:999px;border:1px solid var(--line-strong);background:var(--panel);padding:0 14px;font-size:.88rem}
 .schalter button[aria-pressed="true"]{background:var(--akzent-soft);border-color:var(--akzent);color:var(--akzent-ink);font-weight:600}
 .rz-zeile .t span.kzz{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-top:2px}
+/* Bilder (0.2): kommen bei Bedarf vom Sync-Dienst, offline aus dem Gerätespeicher */
+.bildrahmen{display:block;overflow:hidden;background:var(--panel2);flex:none;position:relative}
+.bildrahmen img{width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .25s}
+.bildrahmen.da img{opacity:1}
+.bildrahmen.leer{display:grid;place-items:center;color:var(--faint);font-weight:700;font-size:1.25rem;background:var(--side)}
+.bildrahmen.mini{width:56px;height:56px;border-radius:10px}
+.bildrahmen.gross{margin:-14px -14px 12px;aspect-ratio:4/3;border-radius:13px 13px 0 0}
+.bildrahmen.koch{width:100%;aspect-ratio:16/9;border-radius:12px;margin:4px 0 10px}
+.ansicht{margin-left:auto;display:flex;gap:4px}
+.ansicht button{min-width:44px;padding:0 10px}
+.kacheln{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kachel{display:block;width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;padding:0}
+.kachel .bildrahmen{width:100%;aspect-ratio:1/1}
+.kachel .kt{display:block;padding:8px 10px 10px}
+.kachel b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600;font-size:.92rem;line-height:1.25}
+.kachel .km{display:block;font-size:.76rem;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kachel .kzz{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
 /* Rezept */
 .rz-knoepfe{display:flex;gap:8px;flex:none}
 .stern{border:1px solid var(--line-strong);background:var(--panel);border-radius:12px;min-width:48px;min-height:48px;display:grid;place-items:center;font-size:1.25rem;color:#a87905}
@@ -552,7 +569,7 @@ function schrittTimer(t){const out=[];let m;SCHRITT_TIMER_RE.lastIndex=0;while((
 </script>
 <script>
 "use strict";
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
 const PERS = K.PERSONEN, REIHE = K.PERSONEN_REIHE;
 const SLOTS = { frueh: "Frühstück", mittag: "Mittag", abend: "Abend", vor: "Vorkochen" };
 const SLOT_ORD = { frueh: 0, mittag: 1, vor: 2, abend: 3 };
@@ -617,7 +634,7 @@ const A = {
   tab: "woche", sub: null, planKey: null, zurueck: null, sync: { status: "", zeit: null, fehler: "" },
   eingang: { url: "", text: "", notiz: "", bilder: [] }, q: "", installEvt: null,
   f: Object.assign({ art: "", kueche: "", top10: "", sv: false, schnell: false }, LS.get("filter", {})),
-  port: {}, koch: null, zeigen: 100
+  port: {}, koch: null, zeigen: 100, ansicht: LS.get("ansicht", "liste")
 };
 
 /* ---------- Abgeleitete Daten (zwischengespeichert, nach jedem Abgleich neu) ---------- */
@@ -694,6 +711,58 @@ function zeichneWolke(w) {
   w.textContent = s === "laeuft" ? "Sync …" : s === "offline" ? "offline" + (wartet ? ` · ${wartet} wartet` : "") : s === "fehler" ? "Sync-Fehler" : s === "ok" ? (wartet ? `${wartet} wartet` : "aktuell") : "–";
 }
 
+/* ---------- Bilder (M2): bei Bedarf vom Sync-Dienst holen, offline in IndexedDB „svm_bild“ ----------
+   A.paket.bilder = {Rezept-ID: Revision}. Ein Bild wird erst geladen, wenn es auf dem Bildschirm
+   erscheint (IntersectionObserver), höchstens 12 je Abruf. Veraltete Fassungen bleiben sichtbar,
+   bis die neue da ist. */
+const BILD = (() => {
+  let dbp, timer = null, beob = null;
+  const urls = new Map(), warte = new Set(), lauf = new Set();
+  const db = () => dbp || (dbp = new Promise((ok, err) => { const r = indexedDB.open("svm_bild", 1); r.onupgradeneeded = () => r.result.createObjectStore("b"); r.onsuccess = () => ok(r.result); r.onerror = () => err(r.error); }));
+  const tx = async (mode, fn) => { const d = await db(); return new Promise((ok, err) => { const t = d.transaction("b", mode); const r = fn(t.objectStore("b")); t.oncomplete = () => ok(r && r.result); t.onerror = () => err(t.error); }); };
+  const rev = rid => (A.paket.bilder || {})[rid];
+  function setze(rid, url) { document.querySelectorAll(`img[data-bild="${CSS.escape(rid)}"]`).forEach(i => { if (i.src !== url) i.src = url; const f = i.closest(".bildrahmen"); if (f) f.classList.add("da"); }); }
+  function merke(rid, v) { const m = urls.get(rid); if (m) URL.revokeObjectURL(m.url); const url = URL.createObjectURL(v.blob); urls.set(rid, { rev: v.rev, url }); setze(rid, url); }
+  async function lokal(rid) {
+    const r = rev(rid); if (!r) return true;
+    const m = urls.get(rid); if (m && m.rev === r) { setze(rid, m.url); return true; }
+    try { const v = await tx("readonly", s => s.get(rid)); if (v && v.blob) { if (!m || m.rev !== v.rev) merke(rid, v); else setze(rid, m.url); return v.rev === r; } } catch (e) { }
+    return false;
+  }
+  function anfordern(rid) { if (lauf.has(rid)) return; warte.add(rid); clearTimeout(timer); timer = setTimeout(holeBilder, 120); }
+  async function holeBilder() {
+    if (!warte.size || !navigator.onLine || !A.geraet) return;
+    const ids = [...warte].slice(0, 12); ids.forEach(id => { warte.delete(id); lauf.add(id); });
+    try {
+      const r = await api("bilder", { ids }, 60000);
+      for (const id of ids) {
+        const b64 = r.bilder && r.bilder[id]; if (!b64) continue;
+        const blob = await (await fetch("data:image/jpeg;base64," + b64)).blob();
+        const v = { rev: (r.revs && r.revs[id]) || rev(id), blob };
+        try { await tx("readwrite", s => s.put(v, id)); } catch (e) { }
+        merke(id, v); A.bildZahl = (A.bildZahl || 0) + 1;
+      }
+    } catch (e) { } finally { ids.forEach(id => lauf.delete(id)); }
+    if (warte.size) holeBilder();
+  }
+  function pruefe(rid) { lokal(rid).then(ok => { if (!ok) anfordern(rid); }); }
+  function zeigen() {
+    if (!beob && "IntersectionObserver" in window) beob = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; beob.unobserve(e.target); pruefe(e.target.dataset.bild); }), { rootMargin: "400px 0px" });
+    document.querySelectorAll("img[data-bild]:not([src])").forEach(i => {
+      const rid = i.dataset.bild, m = urls.get(rid);
+      if (m) { i.src = m.url; const f = i.closest(".bildrahmen"); if (f) f.classList.add("da"); if (m.rev === rev(rid)) return; }
+      if (beob) beob.observe(i); else pruefe(rid);
+    });
+  }
+  async function weg(ids) { for (const id of ids) { try { await tx("readwrite", s => s.delete(id)); } catch (e) { } const m = urls.get(id); if (m) { URL.revokeObjectURL(m.url); urls.delete(id); } } }
+  async function zahl() { try { return await tx("readonly", s => s.count()); } catch (e) { return 0; } }
+  return { zeigen, weg, zahl, hat: rid => !!rev(rid) };
+})();
+function bildTag(rid, kl, titel) {
+  if (BILD.hat(rid)) return `<span class="bildrahmen ${kl}"><img data-bild="${esc(rid)}" alt="" decoding="async"></span>`;
+  return titel != null ? `<span class="bildrahmen ${kl} leer" aria-hidden="true">${esc(((titel || "").match(/[\p{L}\p{N}]/u) || ["?"])[0].toUpperCase())}</span>` : "";
+}
+
 async function ladeLokal() {
   const p = await IDB.get("paket"); if (p) A.paket = Object.assign(A.paket, p);
   A.offen = (await IDB.get("offen")) || []; A.meine = (await IDB.get("meine")) || []; A.ausgang = (await IDB.get("ausgang")) || [];
@@ -712,7 +781,9 @@ async function holen() {
       if (teil === "rezepte") {
         if (d.voll) P.rezepte = d.daten || {}; else { Object.assign(P.rezepte, d.daten || {}); (d.geloescht || []).forEach(id => delete P.rezepte[id]); }
       } else if (teil === "bilder") {
-        if (d.voll) P.bilder = d.daten || {}; else { Object.assign(P.bilder, d.daten || {}); (d.geloescht || []).forEach(id => delete P.bilder[id]); }
+        const alt = P.bilder || {};
+        if (d.voll) P.bilder = d.daten || {}; else { P.bilder = Object.assign({}, alt, d.daten || {}); (d.geloescht || []).forEach(id => delete P.bilder[id]); }
+        BILD.weg(Object.keys(alt).filter(id => !P.bilder[id]));
       } else P[teil] = d.daten;
     }
     P.revs = r.revs || P.revs; P.stand = r.stand || P.stand; P.geholt = new Date().toISOString(); P.ms = Math.round(performance.now() - t0);
@@ -761,7 +832,7 @@ async function senden() {
 function zeichne() {
   const app = $("#app");
   if (!A.geraet) { app.innerHTML = startSeite(); bindeStart(); return; }
-  if (A.koch) { app.innerHTML = `<main id="inhalt">${kochSeite()}</main>`; bindeKoch(); return; }
+  if (A.koch) { app.innerHTML = `<main id="inhalt">${kochSeite()}</main>`; bindeKoch(); BILD.zeigen(); return; }
   const g = A.geraet, p = PERS[g.person];
   const n = A.ausgang.length;
   const tabs = [["woche", "Woche"], ["rezepte", "Rezepte"], ["wuensche", "Wünsche · Top10"], ["eingang", "Eingang"], ["mehr", "Mehr"]];
@@ -770,7 +841,8 @@ function zeichne() {
   <nav class="leiste" aria-label="Bereiche">${tabs.map(([k, t]) => `<button data-tab="${k}" ${A.tab === k ? 'aria-current="page"' : ""}>${ICO[k]}<span class="lt">${t}</span>${k === "eingang" && n ? `<span class="zahl">${n}</span>` : ""}</button>`).join("")}</nav>`;
   zeichneWolke($("#wolke"));
   app.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { A.tab = b.dataset.tab; A.sub = null; A.planKey = null; zeichne(); scrollTo(0, 0); });
-  binde();
+  binde(); BILD.zeigen();
+  const bs = $("#bildStand"); if (bs) BILD.zahl().then(n => { bs.textContent = `Bilder: ${Object.keys(A.paket.bilder || {}).length} verfügbar · ${n} auf dem Gerät gespeichert (offline nutzbar)`; });
 }
 /* Neu zeichnen, ohne eine laufende Eingabe (Suche, Formular) zu stören */
 function zeichneSanft() {
@@ -868,12 +940,14 @@ function treffer() {
   });
 }
 function listeHtml() {
-  const t = treffer(), z = t.slice(0, A.zeigen);
+  const t = treffer(), z = t.slice(0, A.zeigen), meta = x => esc([x.art, x.kueche.join(", "), x.min ? minText(x.min) : ""].filter(Boolean).join(" · "));
+  const liste = () => `<ul class="liste karte" style="padding:2px 12px">${z.map(x => `<li><button class="eintrag rz-zeile" data-rezept="${esc(x.id)}">${bildTag(x.id, "mini", x.titel)}<span class="t"><b>${esc(x.titel)}</b><span>${meta(x)}</span><span class="kzz">${kennzeichen(x.id, x.r, 16)}</span></span></button></li>`).join("")}</ul>`;
+  const kacheln = () => `<ul class="kacheln">${z.map(x => `<li><button class="kachel" data-rezept="${esc(x.id)}">${bildTag(x.id, "", x.titel)}<span class="kt"><b>${esc(x.titel)}</b><span class="km">${meta(x)}</span>${kennzeichen(x.id, x.r, 14) ? `<span class="kzz">${kennzeichen(x.id, x.r, 14)}</span>` : ""}</span></button></li>`).join("")}</ul>`;
   return `<p class="klein muted" id="rZahl" style="margin:4px 2px">${t.length} von ${index().length} Rezepten</p>
-  ${z.length ? `<ul class="liste karte" style="padding:2px 12px">${z.map(x => `<li><button class="eintrag rz-zeile" data-rezept="${esc(x.id)}"><span class="t"><b>${esc(x.titel)}</b><span>${esc([x.art, x.kueche.join(", "), x.min ? minText(x.min) : ""].filter(Boolean).join(" · "))}</span><span class="kzz">${kennzeichen(x.id, x.r, 16)}</span></span></button></li>`).join("")}</ul>` : `<div class="karte">${leer("Nichts gefunden – Filter oder Suche lockern.")}</div>`}
+  ${z.length ? (A.ansicht === "kacheln" ? kacheln() : liste()) : `<div class="karte">${leer("Nichts gefunden – Filter oder Suche lockern.")}</div>`}
   ${t.length > z.length ? `<button class="btn leise voll" id="mehrZeigen">${Math.min(100, t.length - z.length)} weitere zeigen (${t.length - z.length} übrig)</button>` : ""}`;
 }
-function aktualisiereListe() { const l = $("#rListe"); if (!l) return; l.innerHTML = listeHtml(); bindeListe(); }
+function aktualisiereListe() { const l = $("#rListe"); if (!l) return; l.innerHTML = listeHtml(); bindeListe(); BILD.zeigen(); }
 function seiteRezepte() {
   const alle = index();
   if (!alle.length) return `<div class="karte">${leer("Noch keine Rezepte auf diesem Gerät.<br><span class='klein'>Sie kommen aus Bens Artefakt (Jetzt abgleichen unter „Mehr“).</span>")}</div>`;
@@ -886,7 +960,7 @@ function seiteRezepte() {
     <select data-f="kueche" aria-label="Küche">${opt("", "Küche: alle", f.kueche)}${kuechen.map(a => opt(a, a, f.kueche)).join("")}</select>
     <select data-f="top10" aria-label="Top10">${opt("", "Top10: –", f.top10)}${opt("alle", "★ alle Top10", f.top10)}${REIHE.map(p => opt(p, "★ von " + PERS[p].name, f.top10)).join("")}</select>
   </div>
-  <div class="schalter"><button data-s="sv" aria-pressed="${!!f.sv}">SV</button><button data-s="schnell" aria-pressed="${!!f.schnell}">≤ 30 min</button>${f.art || f.kueche || f.top10 || f.sv || f.schnell ? '<button id="filterWeg">Filter zurücksetzen</button>' : ""}</div>
+  <div class="schalter"><button data-s="sv" aria-pressed="${!!f.sv}">SV</button><button data-s="schnell" aria-pressed="${!!f.schnell}">≤ 30 min</button>${f.art || f.kueche || f.top10 || f.sv || f.schnell ? '<button id="filterWeg">Filter zurücksetzen</button>' : ""}<span class="ansicht"><button data-ansicht="liste" aria-pressed="${A.ansicht !== "kacheln"}" aria-label="Liste" title="Liste">☰</button><button data-ansicht="kacheln" aria-pressed="${A.ansicht === "kacheln"}" aria-label="Kacheln" title="Kacheln">▦</button></span></div>
   <div id="rListe">${listeHtml()}</div>`;
 }
 
@@ -921,7 +995,7 @@ function seiteRezept(id) {
   const bst = (r.bausteine || r.dazu || []).filter(b => b && titelVon(b.id || b.rid));
   const mp = K.mpListe(r), tags = K.tagsOf(r);
   return `<button class="btn leise klein" data-zurueck>← zurück</button>
-  <div class="karte"><div class="rz-kopf"><h1>${esc(r.titel)}</h1><div class="rz-knoepfe"><button class="herz" data-wunsch="${esc(id)}" aria-pressed="${meinW}" aria-label="Mein Wunsch" title="Mein Wunsch">${meinW ? "♥" : "♡"}</button><button class="stern" data-top10="${esc(id)}" aria-pressed="${meinT}" aria-label="Meine Top10" title="Meine Top10">${meinT ? "★" : "☆"}</button></div></div>
+  <div class="karte">${bildTag(id, "gross")}<div class="rz-kopf"><h1>${esc(r.titel)}</h1><div class="rz-knoepfe"><button class="herz" data-wunsch="${esc(id)}" aria-pressed="${meinW}" aria-label="Mein Wunsch" title="Mein Wunsch">${meinW ? "♥" : "♡"}</button><button class="stern" data-top10="${esc(id)}" aria-pressed="${meinT}" aria-label="Meine Top10" title="Meine Top10">${meinT ? "★" : "☆"}</button></div></div>
   <p class="muted klein" style="margin:6px 0 0">${esc([artOf(r), kuecheOf(r).join(", "), base ? base + " Portionen" : "", zeit ? minText(zeit) : ""].filter(Boolean).join(" · "))}</p>
   <div class="kzr">${kennzeichen(id, r, 20)}${mp.map(m => `<span class="chip">${esc(m)}</span>`).join("")}${tags.slice(0, 4).map(x => `<span class="chip">${esc(x)}</span>`).join("")}</div>
   ${w.length ? `<p class="klein" style="margin:8px 0 0">♥ ${esc(namen(w))} ${w.length > 1 ? "wünschen" : "wünscht"} sich das${eingeplant(id) ? " · eingeplant " + datumKurz(eingeplant(id).slice(0, 10) + "T12:00") : ""}</p>` : ""}
@@ -968,6 +1042,7 @@ function kochSeite() {
   ${laufend.length ? `<div class="laufend" aria-label="Laufende Timer">${laufend.map(([id, t]) => `<button class="chip ${t.ende <= Date.now() ? "warn" : "neu"}" data-tid="${esc(id)}" data-tsprung="${t.schritt}">⏱ <span data-trest="${esc(id)}">${t.ende <= Date.now() ? "fertig!" : mmss((t.ende - Date.now()) / 1000)}</span> · Schritt ${t.schritt + 1}</button>`).join("")}</div>` : ""}`;
   if (k.tab === "zutaten") {
     const vz = variationZeilen(e);
+    h += bildTag(k.rid, "koch");
     h += `<ul class="zutaten">${(r.zutaten || []).map(z => zutatHtml(z, fac)).join("")}${vz.length ? '<li class="abs">Variation (für diesen Termin)</li>' + vz.map(z => zutatHtml(z, 1)).join("") : ""}</ul>`;
   } else if (st.length) {
     const s = st[k.i], txt = schrittText(s), tms = K.schrittTimer(txt);
@@ -1094,6 +1169,7 @@ function seiteMehr() {
   return `<div class="karte"><div class="zeile">${plakette(g.person, 44)}<div><h2>${esc(PERS[g.person].name)}</h2><p class="klein muted">Gerät „${esc(g.name)}“ · ${g.admin ? "Admin" : "gekoppelt"}</p></div></div></div>
   <div class="karte stapel"><div class="zeile zw"><h2>Abgleich</h2><span class="wolke" id="wolke2"></span></div>
   <p class="klein muted">Zuletzt ${A.sync.zeit ? relZeit(new Date(A.sync.zeit).toISOString()) : "–"} · ${Object.keys(A.paket.rezepte).length} Rezepte · Plan ${A.paket.stand && A.paket.stand.woche ? "vom " + new Date(A.paket.stand.woche).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : "–"} · ${A.ausgang.length} wartend${A.sync.fehler ? `<br><span style="color:var(--rot)">${esc(A.sync.fehler)}</span>` : ""}</p>
+  <p class="klein muted" id="bildStand">Bilder: ${Object.keys(A.paket.bilder || {}).length} verfügbar · werden beim Ansehen geladen und bleiben offline auf dem Gerät</p>
   <button class="btn voll" id="jetztSync">Jetzt abgleichen</button>
   ${A.installEvt ? '<button class="btn gruen voll" id="installieren">App installieren</button>' : ""}</div>
   <div class="karte"><ul class="liste"><li><button class="eintrag" data-sub="test"><span class="t"><b>Umgebungstest</b><span>Für die Erprobung (Phase M0)</span></span>›</button></li>
@@ -1201,6 +1277,7 @@ function binde() {
   const s = $("#suche"); if (s) { let t; s.oninput = () => { A.q = s.value; A.zeigen = 100; clearTimeout(t); t = setTimeout(aktualisiereListe, 120); }; }
   I.querySelectorAll("[data-f]").forEach(sel => sel.onchange = () => { A.f[sel.dataset.f] = sel.value; A.zeigen = 100; LS.set("filter", A.f); zeichne(); });
   I.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { A.f[b.dataset.s] = !A.f[b.dataset.s]; A.zeigen = 100; LS.set("filter", A.f); zeichne(); });
+  I.querySelectorAll("[data-ansicht]").forEach(b => b.onclick = () => { A.ansicht = b.dataset.ansicht; LS.set("ansicht", A.ansicht); zeichne(); });
   const fw = $("#filterWeg"); if (fw) fw.onclick = () => { A.f = { art: "", kueche: "", top10: "", sv: false, schnell: false }; LS.set("filter", A.f); zeichne(); };
   bindeListe();
   I.querySelectorAll("[data-port]").forEach(b => b.onclick = () => {
@@ -1264,7 +1341,7 @@ function bindeMehr() {
   ["#installieren", "#installieren2"].forEach(s => { const b = $(s); if (b) b.onclick = async () => { A.installEvt.prompt(); await A.installEvt.userChoice; A.installEvt = null; zeichne(); }; });
   const ent = $("#entkoppeln"); if (ent) ent.onclick = async () => {
     if (!confirm("Dieses Gerät wirklich entkoppeln? Nicht gesendete Einträge gehen verloren.")) return;
-    LS.del("geraet"); await IDB.del("paket"); await IDB.del("ausgang"); await IDB.del("offen"); await IDB.del("meine");
+    LS.del("geraet"); await IDB.del("paket"); await IDB.del("ausgang"); await IDB.del("offen"); await IDB.del("meine"); try { indexedDB.deleteDatabase("svm_bild"); } catch (e) { }
     location.reload();
   };
 }
