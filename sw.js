@@ -1,5 +1,5 @@
 /* Scrambled Veggs Mobil – Service Worker: offline lesbar, Teilen-Ziel */
-const CACHE = "svm-0.2.2";
+const CACHE = "svm-0.3.0";
 const DATEIEN = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png"];
 
 self.addEventListener("install", e => {
