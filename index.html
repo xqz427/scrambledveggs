@@ -118,6 +118,7 @@ main{overflow-wrap:anywhere;padding:14px 14px calc(var(--leiste) + var(--unten) 
 .herz{border:1px solid var(--line-strong);background:var(--panel);border-radius:12px;min-width:48px;min-height:48px;display:grid;place-items:center}
 .herz[aria-pressed="true"]{background:var(--rot-soft);border-color:#ebbab4}
 .zutaten{list-style:none;padding:0;margin:0}
+.per{display:block;font-size:.8rem;color:var(--s3i);overflow-wrap:anywhere}
 .zutaten li{padding:7px 0;border-bottom:1px dashed var(--line)}
 .zutaten li.abs{font-weight:700;color:var(--s3i);border-bottom:0;padding-top:12px}
 .schritte{padding-left:22px;margin:0}
@@ -571,7 +572,7 @@ function schrittTimer(t){const out=[];let m;SCHRITT_TIMER_RE.lastIndex=0;while((
 </script>
 <script>
 "use strict";
-const VERSION = "0.2.1";
+const VERSION = "0.2.2";
 const PERS = K.PERSONEN, REIHE = K.PERSONEN_REIHE;
 const SLOTS = { frueh: "Frühstück", mittag: "Mittag", abend: "Abend", vor: "Vorkochen" };
 const SLOT_ORD = { frueh: 0, mittag: 1, vor: 2, abend: 3 };
@@ -635,7 +636,7 @@ const A = {
   geraet: LS.get("geraet", null),       // {url, token, id, person, name, admin}
   paket: { revs: {}, rezepte: {}, woche: null, info: null, stand: {}, bilder: {} },
   offen: [], meine: [], ausgang: [],
-  tab: "woche", sub: null, planKey: null, zurueck: null, sync: { status: "", zeit: null, fehler: "" },
+  tab: "rezepte", sub: null, planKey: null, zurueck: null, sync: { status: "", zeit: null, fehler: "" },
   eingang: { url: "", text: "", notiz: "", bilder: [] }, q: "", installEvt: null,
   f: Object.assign({ art: "", kueche: "", top10: "", sv: false, schnell: false }, LS.get("filter", {})),
   port: {}, koch: null, zeigen: 100, ansicht: LS.get("ansicht", "liste")
@@ -673,8 +674,14 @@ function index() {
   if (CACHE.idx) return CACHE.idx;
   return (CACHE.idx = Object.entries(A.paket.rezepte).map(([id, r]) => ({
     id, r, titel: r.titel || "", art: artOf(r), kueche: kuecheOf(r), min: zeitOf(r),
-    such: [r.titel, ...K.tagsOf(r), ...kuecheOf(r), artOf(r)].join(" ").toLowerCase()
+    such: [r.titel, ...K.tagsOf(r), ...kuecheOf(r), artOf(r)].join(" ").toLowerCase(),
+    zut: zutatenNamen(r)
   })).sort((a, b) => COLL.compare(a.titel, b.titel)));
+}
+/* Zutaten für die Suche: Name (sonst Originalzeile), ohne Abschnitte; je Zeile ein Eintrag */
+function zutatenNamen(r) {
+  return (r.zutaten || []).filter(z => z && !z.abschnitt).map(z => String(z.name || z.original || "").trim()).filter(Boolean)
+    .map(n => ({ n, s: n.toLowerCase() }));
 }
 function wochen() { const W = A.paket.woche && (A.paket.woche.wochen || A.paket.woche); return W && typeof W === "object" ? W : {}; }
 function plan() {
@@ -990,22 +997,43 @@ function kennzeichen(id, r, s = 18) {
   if (w.length) out.push(`<span class="chip wun" title="Wunsch von ${esc(namen(w))}">♥ ${plaketten(w, s)}</span>`);
   return out.join("");
 }
+/* Suche: jedes Wort muss im Titel/Tags/Küche/Art oder in einer Zutat vorkommen.
+   Treffer im Titel zuerst, danach Rezepte, die das Gesuchte nur als Zutat enthalten (x.per = passende Zutaten). */
 function treffer() {
   const q = A.q.toLowerCase().split(/\s+/).filter(Boolean), f = A.f;
-  return index().filter(x => {
-    if (q.length && !q.every(w => x.such.includes(w))) return false;
-    if (f.art && x.art !== f.art) return false;
-    if (f.kueche && !x.kueche.includes(f.kueche)) return false;
-    if (f.sv && !x.r.sv) return false;
-    if (f.schnell && !(x.min > 0 && x.min <= 30)) return false;
-    if (f.top10) { const t = top10Von(x.id); if (f.top10 === "alle" ? !t.length : !t.includes(f.top10)) return false; }
-    return true;
+  const kopf = [], zut = [];
+  index().forEach(x => {
+    x.per = null;
+    if (q.length) {
+      let nurZutat = false; const per = [];
+      for (const w of q) {
+        if (x.such.includes(w)) continue;
+        const z = x.zut.find(z => z.s.includes(w));
+        if (!z) return;
+        nurZutat = true; if (!per.includes(z.n)) per.push(z.n);
+      }
+      if (nurZutat) { x.per = per; if (!filterOk(x, f)) return; x.eng = per.some(n => q.some(w => passtGenau(n.toLowerCase(), w))); zut.push(x); return; }
+    }
+    if (filterOk(x, f)) kopf.push(x);
   });
+  // Zutatentreffer: „Kartoffeln“ vor zusammengesetzten Wörtern wie „Kartoffelstärke“
+  return kopf.concat(zut.filter(x => x.eng), zut.filter(x => !x.eng));
 }
+/* Wort beginnt mit dem Suchbegriff und ist höchstens 2 Zeichen länger (Kartoffel → Kartoffeln, Möhre → Möhren) */
+function passtGenau(text, w) { return text.split(/[^a-zäöüß]+/).some(t => t.startsWith(w) && t.length - w.length <= 2); }
+function filterOk(x, f) {
+  if (f.art && x.art !== f.art) return false;
+  if (f.kueche && !x.kueche.includes(f.kueche)) return false;
+  if (f.sv && !x.r.sv) return false;
+  if (f.schnell && !(x.min > 0 && x.min <= 30)) return false;
+  if (f.top10) { const t = top10Von(x.id); if (f.top10 === "alle" ? !t.length : !t.includes(f.top10)) return false; }
+  return true;
+}
+function perHtml(x) { return x.per && x.per.length ? `<span class="per">enthält: ${esc(x.per.join(", "))}</span>` : ""; }
 function listeHtml() {
   const t = treffer(), z = t.slice(0, A.zeigen), meta = x => esc([x.art, x.kueche.join(", "), x.min ? minText(x.min) : ""].filter(Boolean).join(" · "));
-  const liste = () => `<ul class="liste karte" style="padding:2px 12px">${z.map(x => `<li><button class="eintrag rz-zeile" data-rezept="${esc(x.id)}">${bildTag(x.id, "mini", x.titel)}<span class="t"><b>${esc(x.titel)}</b><span>${meta(x)}</span><span class="kzz">${kennzeichen(x.id, x.r, 16)}</span></span></button></li>`).join("")}</ul>`;
-  const kacheln = () => `<ul class="kacheln">${z.map(x => `<li><button class="kachel" data-rezept="${esc(x.id)}">${bildTag(x.id, "", x.titel)}<span class="kt"><b>${esc(x.titel)}</b><span class="km">${meta(x)}</span>${kennzeichen(x.id, x.r, 14) ? `<span class="kzz">${kennzeichen(x.id, x.r, 14)}</span>` : ""}</span></button></li>`).join("")}</ul>`;
+  const liste = () => `<ul class="liste karte" style="padding:2px 12px">${z.map(x => `<li><button class="eintrag rz-zeile" data-rezept="${esc(x.id)}">${bildTag(x.id, "mini", x.titel)}<span class="t"><b>${esc(x.titel)}</b><span>${meta(x)}</span>${perHtml(x)}<span class="kzz">${kennzeichen(x.id, x.r, 16)}</span></span></button></li>`).join("")}</ul>`;
+  const kacheln = () => `<ul class="kacheln">${z.map(x => `<li><button class="kachel" data-rezept="${esc(x.id)}">${bildTag(x.id, "", x.titel)}<span class="kt"><b>${esc(x.titel)}</b><span class="km">${meta(x)}</span>${perHtml(x)}${kennzeichen(x.id, x.r, 14) ? `<span class="kzz">${kennzeichen(x.id, x.r, 14)}</span>` : ""}</span></button></li>`).join("")}</ul>`;
   return `<p class="klein muted" id="rZahl" style="margin:4px 2px">${t.length} von ${index().length} Rezepten</p>
   ${z.length ? (A.ansicht === "kacheln" ? kacheln() : liste()) : `<div class="karte">${leer("Nichts gefunden – Filter oder Suche lockern.")}</div>`}
   ${t.length > z.length ? `<button class="btn leise voll" id="mehrZeigen">${Math.min(100, t.length - z.length)} weitere zeigen (${t.length - z.length} übrig)</button>` : ""}`;
@@ -1017,7 +1045,7 @@ function seiteRezepte() {
   const arten = [...new Set(alle.map(x => x.art).filter(Boolean))].sort(COLL.compare);
   const kuechen = [...new Set(alle.flatMap(x => x.kueche))].sort((a, b) => (K.KUECHEN.indexOf(a) + 1 || 99) - (K.KUECHEN.indexOf(b) + 1 || 99) || COLL.compare(a, b));
   const f = A.f, opt = (v, t, w) => `<option value="${esc(v)}" ${w === v ? "selected" : ""}>${esc(t)}</option>`;
-  return `<label class="feld"><span>Suchen</span><input id="suche" type="search" value="${esc(A.q)}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="Titel, Küche, Tag …"></label>
+  return `<label class="feld"><span>Suchen</span><input id="suche" type="search" value="${esc(A.q)}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" placeholder="Titel, Zutat, Küche, Tag …"></label>
   <div class="filter">
     <select data-f="art" aria-label="Art">${opt("", "Art: alle", f.art)}${arten.map(a => opt(a, a, f.art)).join("")}</select>
     <select data-f="kueche" aria-label="Küche">${opt("", "Küche: alle", f.kueche)}${kuechen.map(a => opt(a, a, f.kueche)).join("")}</select>
@@ -1370,7 +1398,7 @@ async function gekoppelt(url, r, name) {
   LS.set("geraet", A.geraet); LS.set("seq", 0); A.kopplungsDaten = null;
   history.replaceState(null, "", location.pathname);
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
-  A.tab = "woche"; zeichne(); holen();
+  A.tab = "rezepte"; zeichne(); holen();
 }
 
 
