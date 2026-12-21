@@ -687,8 +687,11 @@ const K = (function () {
    Kern 0.13 (Redesign R2): Facetten mit Trefferzahlen (F3), Zutaten je Schritt (F4), Vorbereitungen (F6),
    Titel-Sortierung (F9), Nährwerte kurz (F11). Alle Funktionen arbeiten mit vollen Rezepten (Artefakt, Desktop)
    und mit der schlanken Handy-Fassung (Felder nw, gekocht, merkmale, sz, ernaehrung).
+   Kern 0.14 (Redesign Teil H, Frage 59 (a)): Teilrezept-Verweise – Zutatenzeile mit link (Rezept-ID) + teil: true ist ein
+   Anteil des verlinkten Rezepts; Rezeptfeld ausbeute {menge, einheit, geschaetzt}. Nährwerte, Einkauf, Abbuchen und
+   Vorbereitungen zählen den Anteil (rekursiv bis Tiefe 3, Schutz gegen Kreise). Rezepte findet der Kern über S.rez (Map).
    Wird von build.py an der Platzhalter-Stelle (KERN) eingesetzt (innerhalb der App-IIFE). */
-const KERN_VERSION="0.13";
+const KERN_VERSION="0.14";
 /* — V0.6 Z. 387–388 — */
 const MEALPREP=["aufwärmen","kalt","Komponenten vorbereiten","vorbereiten","nur frisch"];
 /* Mealprep: ein Wert (Text) oder mehrere (Liste) – immer über mpListe lesen (Kern 0.10) */
@@ -797,11 +800,25 @@ function zGramm(z,k){
   return [m*w,"ok"];
 }
 const NW=["kcal","fett","gfs","zucker","salz","eiweiss","ballast","kh"];
-function naehrwerte(r,off){
+function naehrwerte(r,off,ctx){
   const port=r.portionen||null; const tot={}; NW.forEach(n=>tot[n]=0);
-  let gew=0,quell=0,fl=0,veg=0; const unbek=[],ann=new Set(),proxy=new Set(); let zeilen=0,zug=0;
+  let gew=0,quell=0,fl=0,veg=0; const unbek=[],ann=new Set(),proxy=new Set(),teile=[],tf=[]; let zeilen=0,zug=0;
+  const tiefe=(ctx&&ctx.tiefe)||0, pfad=(ctx&&ctx.pfad)||new Set([r.id]);
   (r.zutaten||[]).forEach((z,zi)=>{
     if(z.abschnitt||!z.name||(off&&off.has(zi))) return; zeilen++;
+    /* Kern 0.14: Teilrezept – Summe des verlinkten Rezepts × Anteil, die Zeile zählt nicht zusätzlich über den Katalog */
+    if(istTeil(z)){const tz=teilZiel(z,pfad,tiefe); if(tz.fehler){const t=(z.original||z.name)+" – "+tz.fehler;unbek.push(t);tf.push(t);return;}
+      const n2=naehrwerte(tz.ziel,null,{tiefe:tiefe+1,pfad:new Set([...pfad,tz.ziel.id])});
+      n2.tf.forEach(t=>{unbek.push(t);tf.push(t);});   /* Kreis, zu tief, nicht gefunden auch im übergeordneten Rezept melden */
+      const ta=teilAnteil(z,tz.ziel,{gew:n2.gew});
+      if(ta.a==null){unbek.push((z.original||z.name)+" – Teilrezept „"+tz.ziel.titel+"“: "+ta.grund);return;}
+      zug++; teile.push({i:zi,rid:tz.ziel.id,titel:tz.ziel.titel,a:ta.a,art:ta.art,geschaetzt:ta.geschaetzt}); if(!ta.a) return;
+      /* Gewicht des Anteils: Ausbeute × Anteil (bei Mengen = die genannte Menge), ohne Ausbeute das berechnete Gewicht des Teilrezepts */
+      const w2=(ta.ausbeute&&ta.ausbeute.einheit!=="Stk"?ta.ausbeute.menge:n2.gew)*ta.a;
+      NW.forEach(n=>tot[n]+=n2.tot[n]*ta.a); gew+=w2; veg+=n2.gew>0?n2.veg/n2.gew*w2:0;
+      {const nk=n2.unbek.length-n2.tf.length; if(nk>0) ann.add("Teilrezept „"+tz.ziel.titel+"“ unvollständig ("+nk+(nk===1?" Zutat":" Zutaten")+" ohne Werte)");}
+      if(ta.geschaetzt) ann.add("Ausbeute von „"+tz.ziel.titel+"“ geschätzt");
+      n2.proxy.forEach(x=>proxy.add(x)); return;}
     const ids=z.zid?[z.zid]:zMatch(z.name); if(!ids.length){unbek.push((z.original||z.name)+" – nicht zugeordnet");return;} zug++;
     ids.forEach(id=>{
       let k=S.zut.get(id); if(!k) return; let [g,a]=zGramm(z,k);
@@ -820,7 +837,7 @@ function naehrwerte(r,off){
     });
   });
   gew-=Math.min(quell,fl);
-  return {port,gew,tot,veg,unbek,ann:[...ann],proxy:[...proxy],zeilen,zug};
+  return {port,gew,tot,veg,unbek,ann:[...ann],proxy:[...proxy],zeilen,zug,teile,tf};
 }
 function ampelFarbe(v,g,r){return v<=g?"g":(v>r?"r":"y");}
 function ampel(n){
@@ -831,9 +848,85 @@ function ampel(n){
     kcal100:p.kcal,kcal:n.port?n.tot.kcal/n.port:null,ew,ewF:ew==null?"":(ew>=a.eiweiss_gruen?"g":ew<a.eiweiss_rot?"r":"y"),gem,gemF:gem>=a.gemuese_gruen?"g":gem<a.gemuese_rot?"r":"y",portG:n.port?n.gew/n.port:null};
 }
 function nwFor(r,off){
-  const key=off&&off.size?null:r; if(key&&S.nwcache.has(key)) return S.nwcache.get(key);
+  /* Rezepte mit Teilrezept-Zeilen nicht zwischenspeichern: ihre Werte hängen von anderen Rezepten ab */
+  const key=(off&&off.size)||hatTeil(r)?null:r; if(key&&S.nwcache.has(key)) return S.nwcache.get(key);
   const n=naehrwerte(r,off); const res={n,a:ampel(n)}; if(key) S.nwcache.set(key,res); return res;
 }
+/* ===== Kern 0.14: Teilrezept-Verweise (Redesign Teil H, Frage 59 (a)) =====
+   Zeile {link: "<Rezept-ID>", teil: true, menge, einheit, name}: Anteil des verlinkten Rezepts (Ziel).
+   Anteil je Mengenart: g/kg/ml/l/EL/TL/Tasse → Menge ÷ Ausbeute (g und ml gleich gerechnet; ohne Feld ausbeute: Gewicht aus der
+   Nährwertrechnung, „geschätzt“) · „n Portion(en)“ → n ÷ Portionen des Ziels · Stück → n ÷ Ausbeute in Stk bzw. Portionen ·
+   „n Rezept“/„-mal“/„-fache“ → n · „20 % der …“ → 0,2 · ohne Menge → unbekannt (Lücke „Menge fehlt“), optional ohne Menge → 0.
+   Ohne teil bleibt link ein Hinweis (Alternative, eigenes Rezept statt Produkt) und die Zeile zählt wie bisher über den Katalog. */
+const TEIL_TIEFE=3;
+const TEIL_EINH={g:1,kg:1000,ml:1,l:1000,cl:10,dl:100,EL:15,TL:5,Tasse:240,Prise:0.5,Msp:0.3};
+function istTeil(z){return !!(z&&z.teil&&z.link&&!z.abschnitt);}
+/* Dauer eines Rezepts in Minuten: Gesamtzeit, sonst Arbeitszeit + Kochzeit */
+function teilDauer(r){const z=(r&&r.zeit)||{};if(z.gesamt>0)return z.gesamt;const s=(z.arbeit>0?z.arbeit:0)+(z.kochen>0?z.kochen:0);return s||null;}
+function hatTeil(r){return !!(r&&(r.zutaten||[]).some(istTeil));}
+function teilRezept(id){const m=S.rez;if(!m||!id)return null;if(typeof m==="function")return m(id)||null;if(m instanceof Map)return m.get(id)||null;return m[id]||null;}
+function teilZiel(z,pfad,tiefe){const ziel=teilRezept(z.link);
+  if(!ziel) return {fehler:"Teilrezept "+z.link+" nicht gefunden"};
+  if(pfad&&pfad.has(ziel.id)) return {ziel,fehler:"Teilrezept „"+ziel.titel+"“ verweist im Kreis"};
+  if((tiefe||0)>=TEIL_TIEFE) return {ziel,fehler:"Teilrezept „"+ziel.titel+"“ zu tief verschachtelt"};
+  return {ziel};}
+/* Ausbeute als {menge, einheit (g|ml|Stk), geschaetzt} */
+function ausbeuteOf(r){const a=r&&r.ausbeute;if(!a||typeof a!=="object")return null;let m=+a.menge,e=ZEALIAS[a.einheit]||a.einheit||"g";
+  if(!(m>0))return null;if(e==="kg"){m*=1000;e="g";}else if(e==="l"){m*=1000;e="ml";}else if(e==="cl"){m*=10;e="ml";}else if(e==="dl"){m*=100;e="ml";}
+  return {menge:m,einheit:e,geschaetzt:!!a.geschaetzt};}
+function ausbeuteText(a){if(!a)return "";const g=a.einheit==="Stk"?" Stück":" "+a.einheit;return (a.geschaetzt?"≈ ":"")+(a.menge>=1000&&a.einheit!=="Stk"?String(nwRund(a.menge/1000,2)).replace(".",",")+(a.einheit==="ml"?" l":" kg"):String(nwRund(a.menge,0))+g);}
+function teilArt(z){
+  const e=ZEALIAS[z.einheit]||z.einheit||"", n=String(z.name||"").trim(), o=String(z.original||"");
+  if(e==="%"||/^%/.test(n)||/\d\s*%\s*(der|des|von)\b/i.test(o)) return "prozent";
+  if(/^(rezepte?\b|-?\s*mal\b|-?\s*fache\b)/i.test(n)||/^rezepte?$/i.test(e)) return "rezept";
+  if(/^portion(en)?\b/i.test(n)||/^(portion(en)?|port\.?)$/i.test(e)||(!e&&/\d\s*portion(en)?\b/i.test(o))) return "portion";
+  if(TEIL_EINH[e]!=null) return "menge";
+  if(!e||e==="Stk"||/^stück$/i.test(e)) return "stueck";
+  return null;}
+function teilMenge(z){let m=zMenge(z);if(m!=null)return m;
+  const t=String(z.original||z.name||"").match(/(\d+(?:[.,]\d+)?|½|¼|¾)\s*(?:portion(?:en)?|rezepte?|-?\s*mal\b)/i);
+  return t?zahl(t[1]):null;}
+/* {a: Anteil (null = unbekannt), art, grund, geschaetzt, ausbeute} – opt.gew: Gewicht des Ziels aus der Nährwertrechnung */
+function teilAnteil(z,ziel,opt){
+  const art0=teilArt(z), m=teilMenge(z);
+  if(m==null){if(OPTRE.test(z.original||""))return {a:0,art:"optional",grund:"optional ohne Menge"};return {a:null,art:art0,grund:"Menge fehlt"};}
+  const port=ziel&&+ziel.portionen>0?+ziel.portionen:null, ab=ausbeuteOf(ziel);
+  if(art0==="prozent") return {a:m/100,art:art0,ausbeute:ab};
+  if(art0==="rezept") return {a:m,art:art0,ausbeute:ab};
+  if(art0==="portion"){if(!port)return {a:null,art:art0,grund:"Portionen des Teilrezepts fehlen"};return {a:m/port,art:art0,ausbeute:ab};}
+  if(art0==="stueck"){if(ab&&ab.einheit==="Stk")return {a:m/ab.menge,art:art0,geschaetzt:ab.geschaetzt,ausbeute:ab};
+    if(!port)return {a:null,art:art0,grund:"Ausbeute in Stück oder Portionen fehlt"};return {a:m/port,art:art0,ausbeute:ab};}
+  if(art0==="menge"){const e=ZEALIAS[z.einheit]||z.einheit, menge=m*TEIL_EINH[e];
+    if(ab&&ab.einheit!=="Stk") return {a:menge/ab.menge,art:art0,geschaetzt:ab.geschaetzt,ausbeute:ab};
+    let g=opt&&opt.gew!=null?opt.gew:null;
+    if(g==null&&ziel&&S.zut&&S.zut.size){try{g=naehrwerte(ziel,null,{tiefe:0,pfad:new Set([ziel.id])}).gew;}catch(e){g=null;}}
+    if(g>0) return {a:menge/g,art:art0,geschaetzt:true,ausbeute:{menge:g,einheit:"g",geschaetzt:true}};
+    return {a:null,art:art0,grund:"Ausbeute des Teilrezepts fehlt"};}
+  return {a:null,art:art0,grund:"Einheit „"+(z.einheit||"")+"“ passt nicht zu einem Teilrezept"};}
+/* Anzeige: „≈ 13 % von Basis-Dashi“, „1,3 × Basis-Dashi“, „ganzes Rezept“; fac = Portionsfaktor der Ansicht */
+function teilText(z,ziel,fac){const ta=teilAnteil(z,ziel);if(ta.a==null)return ta.grund;if(ta.art==="optional")return "optional";
+  const a=ta.a*(fac||1),t=ziel?ziel.titel:"",ca=ta.geschaetzt||ta.art==="menge"?"≈ ":"";if(Math.abs(a-1)<0.005)return ca+"ganzes Rezept "+t;
+  if(a>=1)return "≈ "+String(nwRund(a,1)).replace(".",",")+" × "+t;
+  const p=a*100;return p<1?"< 1 % von "+t:ca+String(nwRund(p,p<10?1:0)).replace(".",",")+" % von "+t;}
+/* Zutaten eines Rezepts mit aufgelösten Teilrezepten (Einkauf, Abbuchen, Kochmodus):
+   [{z, f (Faktor auf die Zeile), i (Index im obersten Rezept), kette [{rid,titel,a}], skip (Ziel selbst eingeplant), fehlt (Grund), ziel}]
+   opt: off (Set Zeilenindizes des obersten Rezepts), selbst(rid) → true, wenn das Teilrezept selbst eingeplant ist */
+function teilAufloesen(r,fac,opt){opt=opt||{};const out=[];
+  const lauf=(rr,f,kette,pfad,tiefe)=>{(rr.zutaten||[]).forEach((z,i)=>{
+    if(!z||z.abschnitt||!z.name) return; if(!tiefe&&opt.off&&opt.off.has(i)) return;
+    if(!istTeil(z)){out.push({z,f,i:kette.length?kette[0].i:i,kette});return;}
+    const tz=teilZiel(z,pfad,tiefe), top=kette.length?kette[0].i:i;
+    if(tz.fehler){out.push({z,f,i:top,kette,fehlt:tz.fehler,ziel:tz.ziel||null});return;}
+    if(opt.selbst&&opt.selbst(tz.ziel.id)){out.push({z,f,i:top,kette,skip:true,ziel:tz.ziel});return;}
+    const ta=teilAnteil(z,tz.ziel);
+    if(ta.a==null){out.push({z,f,i:top,kette,fehlt:ta.grund,ziel:tz.ziel});return;}
+    if(!ta.a) return;
+    lauf(tz.ziel,f*ta.a,kette.concat([{rid:tz.ziel.id,titel:tz.ziel.titel,a:ta.a,i:top}]),new Set([...pfad,tz.ziel.id]),tiefe+1);});};
+  lauf(r,fac==null?1:fac,[],new Set([r.id]),0);return out;}
+/* Teilrezepte eines Rezepts (direkt und verschachtelt): [{rid, titel, a, tiefe}] */
+function teilrezepte(r){const out=[];const lauf=(rr,a,pfad,tiefe)=>{(rr.zutaten||[]).forEach(z=>{if(!istTeil(z))return;const tz=teilZiel(z,pfad,tiefe);if(tz.fehler)return;
+  const ta=teilAnteil(z,tz.ziel);out.push({rid:tz.ziel.id,titel:tz.ziel.titel,a:ta.a==null?null:a*ta.a,tiefe});if(ta.a)lauf(tz.ziel,a*ta.a,new Set([...pfad,tz.ziel.id]),tiefe+1);});};
+  lauf(r,1,new Set([r.id]),0);return out;}
 function f1(x,d){if(x==null||!isFinite(x))return "–";d=d==null?1:d;const p=Math.pow(10,d);return (Math.round(x*p)/p).toLocaleString("de-DE");}
 const AF={g:"grün",y:"gelb",r:"rot"};
 /* — V0.6 Z. 948–962 — */
@@ -1124,18 +1217,25 @@ function uhrText(d){return d.getHours()+(d.getMinutes()?":"+String(d.getMinutes(
 function wannText(d,jetzt){d=new Date(d);return tagRel(d,jetzt||new Date())+" "+uhrText(d);}
 function vorbereitungen(plan,rezepte,jetzt,opt){
   opt=opt||{}; jetzt=jetzt?new Date(jetzt):new Date(); const tage=opt.tage!=null?opt.tage:7, sz=Object.assign({},SLOT_ZEIT,opt.slotZeit||{});
-  const out=[], seen=new Set();
-  Object.entries(vbPlanEintraege(plan)).forEach(([key,e])=>{
+  const out=[], seen=new Set(), pe=vbPlanEintraege(plan);
+  /* selbst eingeplante Rezepte (fest, nicht gekocht, im Zeitraum) – deren Teilrezept-Vorbereitung kommt über ihren eigenen Eintrag */
+  const geplant=new Set(), hd=dIso(jetzt); Object.entries(pe).forEach(([k,e])=>{if(!e||e.typ!=="rezept"||e.gekocht||e.vorschlag||k.slice(0,10)<hd)return;if(e.rid)geplant.add(e.rid);(e.dazu||[]).forEach(d=>d&&d.rid&&geplant.add(d.rid));});
+  Object.entries(pe).forEach(([key,e])=>{
     if(!e||e.typ!=="rezept"||e.gekocht||e.vorschlag) return;
     const datum=key.slice(0,10), slot=key.slice(11); if(!/^\d{4}-\d{2}-\d{2}$/.test(datum)) return;
     const essen=dParse(datum); const [hh,mm]=sz[slot]||[12,0]; essen.setHours(hh,mm,0,0);
     if(essen<=jetzt) return;
     const ids=[e.rid].concat((e.dazu||[]).map(d=>d&&d.rid)).filter(Boolean);
-    ids.forEach((rid,ri)=>{const r=vbRezept(rezepte,rid); if(!r) return;
+    /* Kern 0.14: Teilrezepte (link + teil) wie Dazu-Rezepte, außer sie sind selbst eingeplant; lange Teilrezepte (≥ 60 Min.) als „zubereiten“ */
+    const teilIds=[]; {const haupt=vbRezept(rezepte,e.rid); const lauf=(rr,pfad,tiefe)=>{(rr&&rr.zutaten||[]).forEach(z=>{if(!istTeil(z)||tiefe>=TEIL_TIEFE||pfad.has(z.link)||geplant.has(z.link))return;const t=vbRezept(rezepte,z.link);if(!t)return;if(!ids.includes(z.link)&&!teilIds.includes(z.link))teilIds.push(z.link);lauf(t,new Set([...pfad,z.link]),tiefe+1);});};
+      if(haupt) lauf(haupt,new Set([e.rid]),0);}
+    const hauptMin=(()=>{const h=vbRezept(rezepte,e.rid);return (h&&teilDauer(h))||0;})();
+    ids.concat(teilIds).forEach((rid,ri)=>{const r=vbRezept(rezepte,rid); if(!r) return; const istT=ri>=ids.length;
       const quellen=[]; if(r.vorbereitung) quellen.push({voll:String(r.vorbereitung),feld:true});
       (r.schritte||[]).forEach(s=>{if(s&&typeof s==="object"&&s.vorbereitung) quellen.push({voll:schrittText(s),feld:false});});
+      if(istT){const tm=teilDauer(r);if(tm&&tm>=60){const ges=tm+hauptMin;quellen.push({voll:"Teilrezept „"+(r.titel||rid)+"“ zubereiten ("+(tm>=60?Math.floor(tm/60)+" h"+(tm%60?" "+tm%60+" min":""):tm+" min")+")",feld:true,vl:{min:ges,art:ges>=720?"vortag":"minuten"}});}}
       quellen.forEach(q=>{
-        let vl=vorlauf(q.voll), unsicher=false;
+        let vl=q.vl||vorlauf(q.voll), unsicher=false;
         if(!vl){ if(!q.feld) return; vl={min:120,art:"unbekannt"}; unsicher=true; }
         if(vl.min<60&&!q.feld) return;
         let w;
@@ -1147,7 +1247,7 @@ function vorbereitungen(plan,rezepte,jetzt,opt){
         const text=q.feld?q.voll.trim():vbKurz(q.voll), sig=key+"|"+rid+"|"+text; if(seen.has(sig)) return; seen.add(sig);
         const fuer=tagRel(essen,jetzt)+" "+(SLOTN[slot]||slot);
         out.push({wann:dIso(w)+"T"+String(w.getHours()).padStart(2,"0")+":"+String(w.getMinutes()).padStart(2,"0"),ms:w.getTime(),text,voll:q.voll,rid,titel:r.titel||"",
-          dazu:ri>0,eintrag:key,slot,datum,fuer,art:vl.art,unsicher,faellig:w.getTime()<=jetzt.getTime()});});});});
+          dazu:ri>0,teil:istT,eintrag:key,slot,datum,fuer,art:vl.art,unsicher,faellig:w.getTime()<=jetzt.getTime()});});});});
   return out.sort((a,b)=>a.ms-b.ms||a.eintrag.localeCompare(b.eintrag));}
 /* „heute 20 Uhr: Kichererbsen einweichen (für morgen Mittag)“ */
 function vorbereitungText(v,jetzt){return (v.faellig?"jetzt":wannText(v.ms,jetzt))+": "+v.text+" (für "+v.fuer+(v.dazu&&v.titel?", "+v.titel:"")+")";}
@@ -1252,7 +1352,7 @@ const SVD = (() => {
    Sprache (F14), Vorbereitungen (F6), Platzhalter/Sortierung (F9), Nährwerte (F11), zuletzt (F12), Teilen (F13).
    Sync, Bilder, Kopplung, Eingang, Admin und Umgebungstest wie 0.2.2.
    ========================================================================== */
-const VERSION = "0.3.1";
+const VERSION = "0.3.2";
 const PERS = K.PERSONEN, REIHE = K.PERSONEN_REIHE;
 const SLOTS = { frueh: "Frühstück", mittag: "Mittag", abend: "Abend", vor: "Vorkochen" };
 const SLOT_ORD = { frueh: 0, mittag: 1, vor: 2, abend: 3 };
